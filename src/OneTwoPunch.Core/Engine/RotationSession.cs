@@ -280,7 +280,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         // The AoE button on too few enemies is almost always a mistake, not an intent. How
         // few is the job's to say: most area combos are a gain at two, Viper's at three.
         if (mode == RotationMode.Aoe
-            && settings.AoeFallsBackToSingleTarget
+            && (settings.AoeFallsBackToSingleTarget || job.AlwaysUseSingleTargetBelowAoeMinimum)
             && snapshot.EnemiesInAoeRange < job.AoeMinimumEnemies)
         {
             effectiveMode = RotationMode.SingleTarget;

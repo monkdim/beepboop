@@ -50,6 +50,7 @@ public sealed class AstrologianRotation : JobRotationBase
 
     public override uint JobId => 33;
     public override string Name => "Astrologian";
+    public override bool AlwaysUseSingleTargetBelowAoeMinimum => true;
     public override float AoeRadius => 5;
     public override bool AoeCenteredOnPlayer => false;
     public override ActionRef SingleTargetButton => A(3596);
