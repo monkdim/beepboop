@@ -27,6 +27,8 @@ public abstract class JobRotationBase : IJobRotation
 
     public virtual int AoeMinimumEnemies => 2;
 
+    public virtual bool AlwaysUseSingleTargetBelowAoeMinimum => false;
+
     public virtual WeaveStyle MinimumWeaveStyle => WeaveStyle.None;
 
     public abstract IReadOnlyList<ActionRef> AllActions { get; }

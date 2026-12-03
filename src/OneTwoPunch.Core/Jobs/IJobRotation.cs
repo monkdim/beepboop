@@ -35,6 +35,8 @@ public interface IJobRotation
     /// </summary>
     int AoeMinimumEnemies { get; }
 
+    bool AlwaysUseSingleTargetBelowAoeMinimum => false;
+
     /// <summary>
     /// The fewest off-globals per window this job's rotation is written for, applied over
     /// the player's weave setting when theirs is lower. <see cref="WeaveStyle.None"/> means
