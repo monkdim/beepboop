@@ -47,8 +47,8 @@ public static class WelcomeContent
         ImGui.SetCursorScreenPos(new Vector2(origin.X, header.Y + 112 * scale));
         ImGui.TextColored(Muted, "A few little upgrades, made for your hands.");
         ImGui.Dummy(new Vector2(0, 5 * scale));
-        Card("01", "AST picks the right spell", "Your Gravity button now uses Combust and Malefic against one enemy.", Mint, width, scale);
-        Card("02", "Gravity for groups", "Against two or more nearby enemies, your Gravity button keeps using area damage.", Peach, width, scale);
+        Card("01", "Stow during rotation gaps", "Enable the new option in Rotation settings to sheath while waiting for your next GCD.", Mint, width, scale);
+        Card("02", "Draw with your next action", "Your next attack or cast draws your weapon. Sheathing pauses auto-attacks and can reduce damage.", Peach, width, scale);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
         ImGui.TextColored(Muted, "Changing the opener or globals-only mode mid-fight leaves the normal rotation in charge until your next pull.");
         ImGui.PopTextWrapPos();
