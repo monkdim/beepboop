@@ -27,7 +27,7 @@ public sealed class ConfigWindow(
         }
 
         ImGui.SameLine();
-        ImGui.TextDisabled("(one keypress is always one action - nothing is ever pressed for you)");
+        ImGui.TextDisabled("(combat actions follow your keypresses)");
 
         ImGui.Separator();
 
@@ -107,6 +107,11 @@ public sealed class ConfigWindow(
         Toggle("Use the scripted opener", ref config.UseOpener,
             "Walks the job's opening sequence at the pull. Abandons it the moment you press "
             + "something else, and never starts one mid-fight.");
+
+        Toggle("Stow during rotation gaps", ref config.StowDuringRotationGaps,
+            "Sheaths your weapon after your action animation when the GCD is running and "
+            + "your rotation has no weave available. Your next attack or cast draws it again. "
+            + "Sheathing pauses auto-attacks and can reduce damage, especially on tanks and melee jobs.");
 
         Toggle("AoE button falls back to single target", ref config.AoeFallsBackToSingleTarget,
             "When too few enemies are in range, the AoE button uses the single-target rotation "

@@ -65,6 +65,8 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool UseOpener = true;
 
+    public bool StowDuringRotationGaps;
+
     public bool AoeFallsBackToSingleTarget;
 
     public bool SuggestSelfHeal = true;

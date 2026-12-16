@@ -60,6 +60,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PartyTargetRedirect _partyTargeting;
     private readonly CastMovementLock _castLock;
     private readonly SessionRecorder _recorder = new();
+    private readonly WeaponStow _weaponStow = new();
+    private RotationMode _lastActionMode = RotationMode.SingleTarget;
+    private double _nextStowAttempt;
 
     private readonly Dictionary<uint, VerificationReport> _reports = [];
 
@@ -374,10 +377,36 @@ public sealed class Plugin : IDalamudPlugin
         // function the game never calls; see HotbarIconPainter for the evidence.
         _painter.Paint();
 
+        StowDuringGap();
+
         if (_job is null && _recorder.IsRecording)
             _frameSnapshot = _state.Build(null, _now);
 
         // Nothing else to poll: uses arrive from the UseActionLocation hook.
+    }
+
+    private unsafe void StowDuringGap()
+    {
+        if (!_config.StowDuringRotationGaps || !_config.Enabled || _session is null
+            || Objects.LocalPlayer is not { IsDead: false } || _frameSnapshot is null
+            || _now < _nextStowAttempt)
+            return;
+
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance();
+        var ui = FFXIVClientStructs.FFXIV.Client.Game.UI.UIState.Instance();
+        if (manager == null || ui == null || !ui->WeaponState.IsUnsheathed
+            || manager->AreaTargetingActionId != 0
+            || !_weaponStow.ShouldStow(_frameSnapshot,
+                _lastSuggestion.GetValueOrDefault(_lastActionMode), manager->ActionQueued))
+            return;
+
+        _nextStowAttempt = _now + 0.25;
+        if (ui->WeaponState.SetUnsheathed(false, true, false))
+        {
+            _weaponStow.Reset();
+            if (_recorder.IsRecording)
+                _recorder.Note(_now, "stowed weapon during GCD gap");
+        }
     }
 
     /// <summary>
@@ -547,6 +576,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Removes the hook and forgets everything about the last character.</summary>
     private void Deactivate()
     {
+        _weaponStow.Reset();
         _replacer.Disable();
         _icons.Disable();
 
@@ -576,6 +606,8 @@ public sealed class Plugin : IDalamudPlugin
     /// </summary>
     private void SwitchJob(uint jobId)
     {
+        _weaponStow.Reset();
+        _lastActionMode = RotationMode.SingleTarget;
         _job = null;
         _session = null;
         _lastSuggestion.Clear();
@@ -691,6 +723,18 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnActionUsed(uint actionId)
     {
+        if (_config.StowDuringRotationGaps && _config.Enabled)
+        {
+            _weaponStow.ActionUsed(_now);
+            foreach (var entry in _lastSuggestion)
+            {
+                if (entry.Value.Action.Id != actionId && entry.Value.AnsweredAs != actionId)
+                    continue;
+                _lastActionMode = entry.Key;
+                break;
+            }
+        }
+
         _session?.NotifyActionUsed(actionId);
 
         if (!_recorder.IsRecording)
@@ -1186,7 +1230,12 @@ public sealed class Plugin : IDalamudPlugin
 
     private void ToggleConfig() => _configWindow.Toggle();
 
-    private void OnConfigurationChanged() => _settingsDirty = true;
+    private void OnConfigurationChanged()
+    {
+        _settingsDirty = true;
+        if (!_config.Enabled || !_config.StowDuringRotationGaps)
+            _weaponStow.Reset();
+    }
 
     public void Dispose()
     {
