@@ -329,7 +329,7 @@ public sealed class ConfigWindow(
             return;
         }
 
-        ImGui.TextWrapped($"Put these two actions on your hotbar. That is the whole setup for {job.Name}.");
+        ImGui.TextWrapped($"Put these actions on your hotbar for {job.Name}.");
         ImGui.Spacing();
 
         ImGui.BulletText($"Single target:  {job.SingleTargetButton.Name}");
@@ -342,9 +342,7 @@ public sealed class ConfigWindow(
         {
             ImGui.Spacing();
             ImGui.TextWrapped(
-                "This job needs more than two keys. Two cover almost everything, but some "
-                + "mechanics are genuinely several presses per cast and folding those into a "
-                + "changing icon would be worse than an extra key:");
+                "Additional buttons and their priorities");
 
             foreach (var extra in job.ExtraButtons)
             {

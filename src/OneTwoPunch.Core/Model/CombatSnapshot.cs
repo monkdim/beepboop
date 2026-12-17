@@ -15,6 +15,8 @@ public enum RotationMode
     Extra1,
 
     Extra2,
+    Extra3,
+    Extra4,
 }
 
 /// <summary>Positional requirement of a suggested action, surfaced to the HUD as a hint.</summary>

@@ -40,7 +40,7 @@ public sealed class AllJobsSmokeTests
 
         var modes = new List<RotationMode> { RotationMode.SingleTarget, RotationMode.Aoe };
         for (var i = 0; i < job.ExtraButtons.Count; i++)
-            modes.Add(i == 0 ? RotationMode.Extra1 : RotationMode.Extra2);
+            modes.Add((RotationMode)((int)RotationMode.Extra1 + i));
 
         foreach (var mode in modes)
         {

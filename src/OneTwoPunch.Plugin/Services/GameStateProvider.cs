@@ -38,6 +38,8 @@ public sealed unsafe class GameStateProvider(
     // work for a number that changes on the timescale of a pull, not a frame.
     private int _enemyCount;
     private double _enemyCountedAt = double.NegativeInfinity;
+    private ulong _enemyCountCenter;
+    private uint _enemyCountJob;
 
     private double _rangeCheckedAt;
     private float _outOfRangeFor;
@@ -183,10 +185,17 @@ public sealed unsafe class GameStateProvider(
         // Nothing hostile and targetable means the boss is away: hold burst.
         s.InDowntime = battleTarget is null || !battleTarget.IsTargetable;
 
-        if (job is not null && s.Now - _enemyCountedAt >= EnemyCountInterval)
+        var center = job?.AoeCenteredOnPlayer == true ? player : battleTarget;
+        var centerId = center?.GameObjectId ?? CombatSnapshot.NoTarget;
+        if (job is not null && (s.Now - _enemyCountedAt >= EnemyCountInterval
+            || !job.AoeIncludesHitboxRadius
+            || centerId != _enemyCountCenter || job.JobId != _enemyCountJob))
         {
-            _enemyCount = EnemyCounter.CountAround(objects, job.AoeCenteredOnPlayer ? player : battleTarget, job.AoeRadius);
+            _enemyCount = !job.AoeCenteredOnPlayer && !s.TargetIsHostile ? 0
+                : EnemyCounter.CountAround(objects, center, job.AoeRadius, job.AoeIncludesHitboxRadius);
             _enemyCountedAt = s.Now;
+            _enemyCountCenter = centerId;
+            _enemyCountJob = job.JobId;
         }
 
         s.EnemiesInAoeRange = job is null ? 0 : _enemyCount;

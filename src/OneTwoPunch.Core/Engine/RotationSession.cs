@@ -329,6 +329,8 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         {
             RotationMode.Extra1 => 0,
             RotationMode.Extra2 => 1,
+            RotationMode.Extra3 => 2,
+            RotationMode.Extra4 => 3,
             _ => -1,
         };
 

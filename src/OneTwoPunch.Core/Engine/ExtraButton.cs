@@ -3,7 +3,7 @@ using OneTwoPunch.Core.Model;
 namespace OneTwoPunch.Core.Engine;
 
 /// <summary>
-/// An optional third or fourth button for a mechanic the two main buttons cannot express.
+/// An additional button for a job mechanic or a dedicated healing priority list.
 /// <para>
 /// Extra buttons are opt-in per job and are for mechanics with their own sequence - mudras,
 /// dance steps - rather than for spilling rotation over into more keys. If a job needs one

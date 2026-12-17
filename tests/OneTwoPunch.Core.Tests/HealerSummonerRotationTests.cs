@@ -65,7 +65,7 @@ public sealed class HealerSummonerRotationTests
     {
         var session = Session(33, WeaveStyle.Double);
         var state = new SnapshotBuilder().Job(33).Gcd(1.9f).Build();
-        var actions = new FakeActionState().OnCooldown(16552, 90)
+        var actions = new FakeActionState().OnCooldown(16552, 90).OnCooldown(7439, 40)
             .Resolving(37017, 37018).Resolving(37019, 37026).Resolving(37020, 37027);
         Assert.Equal(37026u, session.Resolve(mode, state, actions).Action.Id);
         session.NotifyActionUsed(37026);

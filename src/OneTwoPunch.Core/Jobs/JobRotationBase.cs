@@ -23,6 +23,7 @@ public abstract class JobRotationBase : IJobRotation
     public virtual ActionRef GcdProbe => SingleTargetButton;
 
     public virtual float AoeRadius => 5f;
+    public virtual bool AoeIncludesHitboxRadius => true;
     public virtual bool AoeCenteredOnPlayer => false;
 
     public virtual int AoeMinimumEnemies => 2;
@@ -172,8 +173,8 @@ public abstract class JobRotationBase : IJobRotation
         string purpose,
         bool respectWeaveWindow = false)
     {
-        if (_extraButtons.Count >= 2)
-            throw new InvalidOperationException("A job may declare at most two extra buttons.");
+        if (_extraButtons.Count >= 4)
+            throw new InvalidOperationException("A job may declare at most four extra buttons.");
 
         var button = new ExtraButton(host, name, purpose, respectWeaveWindow);
         _extraButtons.Add(button);

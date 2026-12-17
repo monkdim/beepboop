@@ -26,6 +26,7 @@ public interface IJobRotation
 
     /// <summary>Radius in yalms used to count enemies for the AoE button.</summary>
     float AoeRadius { get; }
+    bool AoeIncludesHitboxRadius => true;
     bool AoeCenteredOnPlayer { get; }
 
     /// <summary>

@@ -1,7 +1,6 @@
 using Dalamud.Hooking;
 using Dalamud.Game.ClientState.Objects.Types;
 using OneTwoPunch.Core.Jobs.Healers;
-using OneTwoPunch.Core.Jobs.Machinist;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
@@ -61,7 +60,7 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
     }
 
     public bool IsActive => _hook is { IsEnabled: true };
-    public Func<uint, bool>? PlaceBishopAtTarget { get; set; }
+    public Func<uint, uint>? GroundActionForButton { get; set; }
 
     /// <summary>How many presses have been pointed at a tank.</summary>
     public long TimesRedirected => _redirected;
@@ -122,7 +121,8 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
     {
         try
         {
-            if (actionType == ActionType.Action && PlaceBishopAtTarget?.Invoke(actionId) == true)
+            var groundAction = actionType == ActionType.Action ? GroundActionForButton?.Invoke(actionId) ?? 0 : 0;
+            if (groundAction != 0)
             {
                 if (outOptAreaTargeted != null)
                     *outOptAreaTargeted = false;
@@ -130,7 +130,7 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
                     return false;
 
                 var location = target.Position;
-                return self->UseActionLocation(actionType, MachinistPvpRotation.BishopAutoturretId,
+                return self->UseActionLocation(actionType, groundAction,
                     NoTarget, &location, extraParam, 0);
             }
 
