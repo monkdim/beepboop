@@ -84,7 +84,7 @@ public sealed class PreviewWindow(
 
         for (var i = 0; i < rotation.ExtraButtons.Count; i++)
         {
-            var mode = i == 0 ? RotationMode.Extra1 : RotationMode.Extra2;
+            var mode = (RotationMode)((int)RotationMode.Extra1 + i);
             var suggestion = current.GetValueOrDefault(mode);
             if (suggestion is null)
                 continue;

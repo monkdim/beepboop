@@ -193,13 +193,9 @@ public sealed class Plugin : IDalamudPlugin
         _partyTargeting = new PartyTargetRedirect(
             Interop, Log, Party, () => _config.Enabled && _config.AetherialManipulationToTank,
             CardForRotationButton, () => Objects.LocalPlayer);
-        _partyTargeting.PlaceBishopAtTarget = actionId =>
-            _pvpArmed && ClientState.IsPvP && _job is MachinistPvpRotation && _config.Enabled
-            && (actionId == MachinistPvpRotation.BishopAutoturretId
-                || Classify(actionId) is { } mode
-                    && Resolve(mode)?.Action.Id == MachinistPvpRotation.BishopAutoturretId);
+        _partyTargeting.GroundActionForButton = GroundActionForRotationButton;
         _actionState.CardTargetingAvailable = () => _partyTargeting.IsActive;
-        _actionState.BishopPlacementAvailable = () => _partyTargeting.IsActive;
+        _actionState.GroundPlacementAvailable = () => _partyTargeting.IsActive;
 
         _castLock = new CastMovementLock(
             Interop,
@@ -367,7 +363,7 @@ public sealed class Plugin : IDalamudPlugin
 
             var extras = _job?.ExtraButtons.Count ?? 0;
             for (var i = 0; i < extras; i++)
-                Resolve(i == 0 ? RotationMode.Extra1 : RotationMode.Extra2);
+                Resolve((RotationMode)((int)RotationMode.Extra1 + i));
         }
 
         // And now the icons, with both buttons already worked out - so every lookup the
@@ -866,10 +862,29 @@ public sealed class Plugin : IDalamudPlugin
     /// </summary>
     private uint CardForRotationButton(uint actionId)
     {
-        if (_job?.JobId != 33 || Classify(actionId) is not { } mode)
+        if (_job?.JobId != 33 || Classify(actionId) is not { } mode
+            || mode is not (RotationMode.SingleTarget or RotationMode.Aoe))
             return 0;
 
         return Resolve(mode)?.Action.Id ?? 0;
+    }
+
+    private uint GroundActionForRotationButton(uint actionId)
+    {
+        if (!_config.Enabled || ClientState.IsPvP != _pvpArmed)
+            return 0;
+        if (_job is MachinistPvpRotation && actionId == MachinistPvpRotation.BishopAutoturretId)
+            return actionId;
+        if (Classify(actionId) is not { } mode)
+            return 0;
+
+        var action = Resolve(mode)?.Action.Id ?? 0;
+        if (_job is MachinistPvpRotation && action == MachinistPvpRotation.BishopAutoturretId)
+            return action;
+        if (_job is AstrologianRotation && mode is (RotationMode.SingleTarget or RotationMode.Aoe)
+            && action == 7439)
+            return action;
+        return 0;
     }
 
     private RotationMode? Classify(uint actionId)
@@ -905,7 +920,7 @@ public sealed class Plugin : IDalamudPlugin
             Remember(_job.AoeButton.Id, RotationMode.Aoe);
 
         for (var i = 0; i < _job.ExtraButtons.Count; i++)
-            Remember(_job.ExtraButtons[i].Host.Id, i == 0 ? RotationMode.Extra1 : RotationMode.Extra2);
+            Remember(_job.ExtraButtons[i].Host.Id, (RotationMode)((int)RotationMode.Extra1 + i));
 
         RememberSyncedDownForms();
 

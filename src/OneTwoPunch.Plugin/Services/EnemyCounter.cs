@@ -13,7 +13,8 @@ public static class EnemyCounter
     public static int CountAround(
         IObjectTable objects,
         IGameObject? target,
-        float radius)
+        float radius,
+        bool includeHitboxRadius = true)
     {
         if (target is null)
             return 0;
@@ -36,11 +37,15 @@ public static class EnemyCounter
             if (npc.BattleNpcKind != BattleNpcSubKind.Combatant)
                 continue;
 
-            var dx = npc.Position.X - target.Position.X;
-            var dz = npc.Position.Z - target.Position.Z;
-            var reach = radius + npc.HitboxRadius;
+            if (!includeHitboxRadius && (npc.StatusFlags & StatusFlags.Hostile) == 0)
+                continue;
 
-            if ((dx * dx) + (dz * dz) <= reach * reach)
+            var dx = npc.Position.X - target.Position.X;
+            var dy = includeHitboxRadius ? 0 : npc.Position.Y - target.Position.Y;
+            var dz = npc.Position.Z - target.Position.Z;
+            var reach = radius + (includeHitboxRadius ? npc.HitboxRadius : 0);
+
+            if ((dx * dx) + (dy * dy) + (dz * dz) <= reach * reach)
                 count++;
         }
 
