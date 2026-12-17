@@ -873,6 +873,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (!_config.Enabled || ClientState.IsPvP != _pvpArmed)
             return 0;
+        if (_job is AstrologianRotation && actionId == 7439)
+            return actionId;
         if (_job is MachinistPvpRotation && actionId == MachinistPvpRotation.BishopAutoturretId)
             return actionId;
         if (Classify(actionId) is not { } mode)

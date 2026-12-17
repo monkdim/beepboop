@@ -44,7 +44,7 @@ public sealed class AstrologianHealingTests
         RotationMode mode, byte level, uint ability, uint fallback)
     {
         var actions = new FakeActionState().Resolving(37021, 37028).Resolving(37022, 7445)
-            .OnCooldown(16556, 20).OnCooldown(3613, 30);
+            .OnCooldown(16556, 20);
         var snapshot = new SnapshotBuilder().Job(33).Level(level).Gcd(0).Build();
         var session = Session();
         Assert.Equal(ability == 0 ? fallback : ability, session.Resolve(mode, snapshot, actions).Action.Id);

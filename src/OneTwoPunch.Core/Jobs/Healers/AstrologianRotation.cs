@@ -138,9 +138,9 @@ public sealed class AstrologianRotation : JobRotationBase
         groupBurst.Gcd(A(3600));
 
         var groupRegen = AddExtraButton(A(3601), "Group regen",
-            "Aspected Helios: Celestial Opposition, then Collective Unconscious, then Helios Conjunction or Aspected Helios. Another action ends Collective's channel.").Plan;
+            "Aspected Helios: Celestial Opposition, then Helios Conjunction or Aspected Helios.").Plan;
         groupRegen.OGcd(A(16553));
-        groupRegen.OGcd(A(3613));
+
         groupRegen.Gcd(A(37030)).When(c => c.Has(A(37030)));
         groupRegen.Gcd(A(3601));
     }
