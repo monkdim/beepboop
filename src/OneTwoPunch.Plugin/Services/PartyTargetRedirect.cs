@@ -126,7 +126,8 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
             {
                 if (outOptAreaTargeted != null)
                     *outOptAreaTargeted = false;
-                if (Svc.Targets.Target is not IBattleChara { IsDead: false } target)
+                var placementActor = groundAction == 7439 ? _player() : Svc.Targets.Target as IBattleChara;
+                if (placementActor is not { IsDead: false } target)
                     return false;
 
                 var location = target.Position;
