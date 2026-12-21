@@ -1,5 +1,14 @@
 # Changes
 
+## 1.0.97.0
+
+- Dancer's Cascade and Windmill buttons cover damage rotations at levels 60–100, including full Standard and Technical dances, Devilment, Flourish, Fan Dances, Saber Dance, Tillana, Starfall Dance, Last Dance, Finishing Move, and Dance of the Dawn as they unlock.
+- Devilment follows Technical Finish from level 70. Below 70 it runs independently, and feathers are spent under Devilment rather than waiting for an unavailable Technical buff.
+- Dances verify completed steps and use the game's finish form. Damage weaves cannot interrupt a dance. Both buttons support two weaves when they fit; globals-only remains respected.
+- Spend Esprit before Tillana would overflow it, pool between bursts, protect Fan Dance procs from being overwritten, and spend Last Dance before generating its replacement.
+- AoE enemy counting uses Windmill's five-yalm radius around the player. Dance Partner, movement, healing, mitigation and utility remain manual.
+- Dancer recordings include feathers, Esprit and dance progress for live verification.
+
 ## 1.0.88.0
 
 - Gunbreaker uses Bloodfest during No Mercy when its cartridges fit, instead of waiting for an empty magazine. This lets the Reign chain start sooner in repeat bursts.

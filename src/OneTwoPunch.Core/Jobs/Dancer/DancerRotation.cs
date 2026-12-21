@@ -4,157 +4,120 @@ using A = OneTwoPunch.Core.Jobs.Dancer.DancerActions;
 
 namespace OneTwoPunch.Core.Jobs.Dancer;
 
-/// <summary>
-/// Dancer, Dawntrail. Fully mobile and almost entirely proc-driven, which makes it one of
-/// the better fits for a two-key layout.
-/// <para>
-/// The dances need no extra button. A dance is four presses, the same shape of problem as
-/// Ninja's mudras - but unlike mudras the gauge names the next step outright, so the main
-/// buttons simply become it. Press the same key through the whole dance and it walks the
-/// steps and then the finish.
-/// </para>
-/// </summary>
+/// <summary>Level-synced damage priorities. Dances follow the live gauge, not a timed script.</summary>
 public sealed class DancerRotation : JobRotationBase
 {
     public override uint JobId => 38;
-
     public override string Name => "Dancer";
-
     public override ActionRef SingleTargetButton => A.Cascade;
-
     public override ActionRef AoeButton => A.Windmill;
-
-    public override float AoeRadius => 12f;
-
+    public override float AoeRadius => 5f;
+    public override bool AoeCenteredOnPlayer => true;
+    public override WeaveStyle MinimumWeaveStyle => WeaveStyle.Double;
     public override IReadOnlyList<ActionRef> AllActions => A.All;
-
     public override IReadOnlyList<StatusRef> AllStatuses => A.AllStatuses;
-
     public override StatusRef? BurstStatus => A.TechnicalFinishBuff;
-
     public override ActionRef? BurstAction => A.Devilment;
+
+    public override string DescribeGauge(CombatSnapshot s) =>
+        $"feathers={s.Gauges.Dancer.Feathers} esprit={s.Gauges.Dancer.Esprit} " +
+        $"dancing={s.Gauges.Dancer.Dancing} steps={s.Gauges.Dancer.CompletedSteps} next={s.Gauges.Dancer.NextStep}";
 
     protected override void Build()
     {
-        BuildSingleTarget();
-        BuildAoe();
+        BuildDamage(SingleTarget, false);
+        BuildDamage(Aoe, true);
     }
 
-    private void BuildSingleTarget()
+    private void BuildDamage(RotationPlan p, bool aoe)
     {
-        var p = SingleTarget;
+        // Below 70 Devilment stands alone; afterwards it follows Technical Finish.
+        p.OGcd(A.Devilment).When(c => Attacking(c) && c.InCombat &&
+            (!c.Has(A.TechnicalStep) || c.Buff(A.TechnicalFinishBuff)))
+            .Because("align Devilment with Technical Finish");
+        p.OGcd(A.FanDanceIV).When(c => Attacking(c) && c.Buff(A.FourfoldFanDance));
+        p.OGcd(A.FanDanceIII).When(c => Attacking(c) && c.Buff(A.ThreefoldFanDance));
+        p.OGcd(A.Flourish).When(c => Attacking(c) && c.InCombat
+            && !c.Buff(A.ThreefoldFanDance) && !c.Buff(A.FourfoldFanDance)
+            && !c.Buff(A.FinishingMoveReady)
+            && (!c.Has(A.TechnicalStep) || Burst(c) || c.Cd(A.TechnicalStep) > 10f)
+            && (!c.Buff(A.TechnicalFinishBuff) || !c.Buff(A.FlourishingFinish)))
+            .Because("Flourish after Tillana; do not overwrite stored finishers");
+        p.OGcd(aoe ? A.FanDanceII : A.FanDance).When(c => Attacking(c)
+            && c.Dnc.Feathers > 0 && !c.Buff(A.ThreefoldFanDance)
+            && (c.Dnc.Feathers == 4 || Burst(c) || !c.Has(A.Devilment)))
+            .Because("spend feathers in buffs or before overcapping");
 
-        // ---- Off-globals -------------------------------------------------
-        p.OGcd(A.Devilment).When(c => !c.Downtime).Because("burst window");
+        p.Gcd(DanceAction).When(Dancing).Because("complete every step before finishing");
+        // Establish Standard before the first Technical. Preparation also works pre-pull.
+        p.Gcd(A.StandardStep).When(c => !Dancing(c) && !c.Buff(A.StandardFinishBuff)
+            && !c.Buff(A.TechnicalFinishBuff) && !c.Buff(A.FinishingMoveReady)
+            && (!c.InCombat || !c.Downtime));
+        p.Gcd(A.StarfallDance).When(c => Attacking(c) && c.Buff(A.FlourishingStarfall)
+            && c.BuffTime(A.FlourishingStarfall) <= c.GcdTotal + 0.5f);
+        p.Gcd(A.LastDance).When(c => Attacking(c) && c.Buff(A.LastDanceReady)
+            && c.BuffTime(A.LastDanceReady) <= c.GcdTotal + 0.5f);
+        p.Gcd(A.TechnicalStep).When(c => Attacking(c) && c.InCombat)
+            .Because("keep the two-minute raid buff on time");
 
-        p.OGcd(A.Flourish)
-            .When(c => !c.Downtime && !c.Buff(A.ThreefoldFanDance))
-            .Because("do not overwrite the proc we have");
+        // Spend existing gauge before Tillana, or use Tillana to fund Dawn at zero gauge.
+        p.Gcd(A.DanceOfTheDawn).When(c => Attacking(c)
+            && c.Buff(A.DanceOfTheDawnReady) && c.Dnc.Esprit >= 50);
+        p.Gcd(A.SaberDance).When(c => Attacking(c) && c.Dnc.Esprit >= 80)
+            .Because("make room before the next Esprit gain");
+        p.Gcd(A.Tillana).When(c => Attacking(c) && c.Buff(A.FlourishingFinish)
+            && (c.Dnc.Esprit < 50 || c.BuffTime(A.FlourishingFinish) <= c.GcdTotal + 0.5f));
+        p.Gcd(A.LastDance).When(c => Attacking(c) && c.Buff(A.LastDanceReady)
+            && (Burst(c) || !TechnicalSoon(c) || c.BuffTime(A.LastDanceReady) < c.Cd(A.TechnicalStep) + 9f));
+        p.Gcd(A.FinishingMove).When(c => Attacking(c) && c.Buff(A.FinishingMoveReady)
+            && !c.Buff(A.LastDanceReady)).Because("instant Standard refresh after spending Last Dance");
+        p.Gcd(A.StarfallDance).When(c => Attacking(c) && c.Buff(A.FlourishingStarfall));
+        p.Gcd(A.SaberDance).When(c => Attacking(c) && c.Dnc.Esprit >= 50
+            && (Burst(c) || c.Buff(A.FlourishingFinish)));
+        p.Gcd(A.StandardStep).When(c => !Dancing(c) && !c.Buff(A.FinishingMoveReady)
+            && (!c.InCombat || !c.Downtime));
 
-        p.OGcd(A.FanDanceIV).When(c => c.Buff(A.FourfoldFanDance));
-        p.OGcd(A.FanDanceIII).When(c => c.Buff(A.ThreefoldFanDance));
-
-        // Feathers cap at four; spend down only when close, so the burst still has them.
-        p.OGcd(A.FanDance)
-            .When(c => c.Dnc.Feathers >= 4 || (c.Dnc.Feathers > 0 && c.Buff(A.TechnicalFinishBuff)))
-            .Because("feathers are close to capping");
-
-        // ---- GCDs --------------------------------------------------------
-        // A dance locks out everything else, so it comes first. The gauge names the next
-        // step, so the button just becomes it.
-        p.Gcd(c => StepAction(c))
-            .When(c => c.Dnc.Dancing)
-            .Because("dance step");
-
-        // Steps done: the finish is what the button becomes next.
-        p.Gcd(A.TechnicalFinish).When(c => c.Dnc.Dancing);
-        p.Gcd(A.StandardFinish).When(c => c.Dnc.Dancing);
-
-        // Free hits from the finishes, all of which expire.
-        p.Gcd(A.Tillana).When(c => c.Buff(A.FlourishingFinish));
-        p.Gcd(A.DanceOfTheDawn).When(c => c.Buff(A.DanceOfTheDawnReady));
-        p.Gcd(A.StarfallDance).When(c => c.Buff(A.FlourishingStarfall));
-        p.Gcd(A.LastDance).When(c => c.Buff(A.LastDanceReady));
-
-        // Technical Step is the two-minute burst; Standard Step keeps its buff up between.
-        p.Gcd(A.TechnicalStep).When(c => !c.Downtime);
-        p.Gcd(A.FinishingMove).When(c => c.Buff(A.FinishingMoveReady) && !c.Downtime);
-        p.Gcd(A.StandardStep).When(c => !c.Downtime);
-
-        // Esprit caps at 100 and the burst generates a lot of it.
-        p.Gcd(A.SaberDance)
-            .When(c => c.Dnc.Esprit >= 50 && (c.Dnc.Esprit >= 85 || c.Buff(A.TechnicalFinishBuff)))
-            .Because("Esprit is close to capping");
-
-        // Procs before filler.
-        p.Gcd(A.Fountainfall)
-            .When(c => c.Buff(A.SilkenFlow) || c.Buff(A.FlourishingFlow))
-            .Because("proc");
-
-        p.Gcd(A.ReverseCascade)
-            .When(c => c.Buff(A.SilkenSymmetry) || c.Buff(A.FlourishingSymmetry))
-            .Because("proc");
-
-        p.Gcd(A.Fountain).When(c => c.ComboIs(A.Cascade));
-        p.Gcd(A.Cascade);
+        p.Gcd(aoe ? A.Bloodshower : A.Fountainfall).When(c => Attacking(c)
+            && (c.Buff(A.SilkenFlow) || c.Buff(A.FlourishingFlow)));
+        p.Gcd(aoe ? A.RisingWindmill : A.ReverseCascade).When(c => Attacking(c)
+            && (c.Buff(A.SilkenSymmetry) || c.Buff(A.FlourishingSymmetry)));
+        p.Gcd(aoe ? A.Bladeshower : A.Fountain).When(c => Attacking(c)
+            && c.ComboIs(aoe ? A.Windmill : A.Cascade));
+        p.Gcd(aoe ? A.Windmill : A.Cascade).When(Attacking);
     }
 
-    private void BuildAoe()
+    private static bool Dancing(RotationContext c) => c.Dnc.Dancing
+        || c.Buff(A.StandardStepBuff) || c.Buff(A.TechnicalStepBuff);
+    private static bool Attacking(RotationContext c) => !Dancing(c) && c.HasTarget && !c.Downtime;
+    private static bool Burst(RotationContext c) => c.Buff(A.TechnicalFinishBuff) || c.Buff(A.DevilmentBuff);
+    private static bool TechnicalSoon(RotationContext c) => c.Has(A.TechnicalStep) && c.Cd(A.TechnicalStep) <= 10f;
+
+    private ActionRef? DanceAction(RotationContext c)
     {
-        var p = Aoe;
-
-        p.OGcd(A.Devilment).When(c => !c.Downtime).Because("burst window");
-        p.OGcd(A.Flourish).When(c => !c.Downtime && !c.Buff(A.ThreefoldFanDance));
-        p.OGcd(A.FanDanceIV).When(c => c.Buff(A.FourfoldFanDance));
-        p.OGcd(A.FanDanceIII).When(c => c.Buff(A.ThreefoldFanDance));
-
-        p.OGcd(A.FanDanceII)
-            .When(c => c.Dnc.Feathers >= 4 || (c.Dnc.Feathers > 0 && c.Buff(A.TechnicalFinishBuff)))
-            .Because("feathers are close to capping");
-
-        p.Gcd(c => StepAction(c)).When(c => c.Dnc.Dancing).Because("dance step");
-        p.Gcd(A.TechnicalFinish).When(c => c.Dnc.Dancing);
-        p.Gcd(A.StandardFinish).When(c => c.Dnc.Dancing);
-
-        p.Gcd(A.Tillana).When(c => c.Buff(A.FlourishingFinish));
-        p.Gcd(A.DanceOfTheDawn).When(c => c.Buff(A.DanceOfTheDawnReady));
-        p.Gcd(A.StarfallDance).When(c => c.Buff(A.FlourishingStarfall));
-        p.Gcd(A.LastDance).When(c => c.Buff(A.LastDanceReady));
-
-        p.Gcd(A.TechnicalStep).When(c => !c.Downtime);
-        p.Gcd(A.FinishingMove).When(c => c.Buff(A.FinishingMoveReady) && !c.Downtime);
-        p.Gcd(A.StandardStep).When(c => !c.Downtime);
-
-        p.Gcd(A.SaberDance)
-            .When(c => c.Dnc.Esprit >= 50 && (c.Dnc.Esprit >= 85 || c.Buff(A.TechnicalFinishBuff)));
-
-        p.Gcd(A.Bloodshower).When(c => c.Buff(A.SilkenFlow) || c.Buff(A.FlourishingFlow));
-        p.Gcd(A.RisingWindmill).When(c => c.Buff(A.SilkenSymmetry) || c.Buff(A.FlourishingSymmetry));
-
-        p.Gcd(A.Bladeshower).When(c => c.ComboIs(A.Windmill));
-        p.Gcd(A.Windmill);
-    }
-
-    /// <summary>
-    /// The step the dance currently wants. The gauge gives it as a raw action id, so this is
-    /// a direct lookup rather than anything that could drift out of sync.
-    /// </summary>
-    private static ActionRef? StepAction(RotationContext c)
-    {
-        var next = c.Dnc.NextStep;
-
-        if (next == A.Emboite.Id)
-            return A.Emboite;
-
-        if (next == A.Entrechat.Id)
-            return A.Entrechat;
-
-        if (next == A.Jete.Id)
-            return A.Jete;
-
-        if (next == A.Pirouette.Id)
-            return A.Pirouette;
-
-        return null;
+        var technical = c.Buff(A.TechnicalStepBuff);
+        var standard = c.Buff(A.StandardStepBuff);
+        // Gauge and status packets can arrive on different frames. Consult the native
+        // button form as well, rather than interpreting an unknown dance as Standard.
+        if (!technical && !standard)
+        {
+            var form = c.CurrentFormOf(A.TechnicalStep);
+            technical = form is 16004 or 16193 or 16194 or 16195 or 16196;
+            standard = c.CurrentFormOf(A.StandardStep) is 16003 or 16191 or 16192;
+        }
+        var required = technical ? 4 : 2;
+        if ((technical || standard) && c.Dnc.CompletedSteps >= required)
+        {
+            var host = technical ? A.TechnicalStep : A.StandardStep;
+            var form = Current(c, host);
+            return form.Id != host.Id ? form : technical ? A.TechnicalFinish : A.StandardFinish;
+        }
+        return c.Dnc.NextStep switch
+        {
+            15999 => A.Emboite,
+            16000 => A.Entrechat,
+            16001 => A.Jete,
+            16002 => A.Pirouette,
+            _ => null,
+        };
     }
 }
