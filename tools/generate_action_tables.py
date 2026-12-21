@@ -54,6 +54,9 @@ OVERRIDES = {
     ("Paladin", "Guardian"): (92, "OGcd"),
     ("Paladin", "Imperator"): (96, "OGcd"),
     ("Paladin", "BladeOfHonor"): (100, "OGcd"),
+    ("Dancer", "LastDance"): (92, "Gcd"),
+    ("Dancer", "FinishingMove"): (96, "Gcd"),
+    ("Dancer", "DanceOfTheDawn"): (100, "Gcd"),
 }
 
 # The trailing comment is optional: BossMod annotates actions but usually not statuses,

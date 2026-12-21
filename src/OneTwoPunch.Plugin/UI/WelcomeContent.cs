@@ -47,8 +47,8 @@ public static class WelcomeContent
         ImGui.SetCursorScreenPos(new Vector2(origin.X, header.Y + 112 * scale));
         ImGui.TextColored(Muted, "A few little upgrades, made for your hands.");
         ImGui.Dummy(new Vector2(0, 5 * scale));
-        Card("01", "AST burst comes first", "Divination and damage take priority. Every drawn card is spent before the next Draw.", Mint, width, scale);
-        Card("02", "Four healing buttons", "Use Benefic, Aspected Benefic, Helios and Aspected Helios. See Setup for each healing priority.", Peach, width, scale);
+        Card("01", "Dancer, from 60 to 100", "Cascade handles single target. Windmill handles groups. Both include dances, damage cooldowns and burst follow-ups at your synced level.", Mint, width, scale);
+        Card("02", "A little burst of rhythm", "Devilment follows Technical Finish. Spend feathers and Esprit in burst, with room for Tillana. Choose your Dance Partner yourself.", Peach, width, scale);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
         ImGui.TextColored(Muted, "Changing the opener or globals-only mode mid-fight leaves the normal rotation in charge until your next pull.");
         ImGui.PopTextWrapPos();

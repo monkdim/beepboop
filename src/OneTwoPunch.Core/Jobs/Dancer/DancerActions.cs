@@ -59,9 +59,9 @@ public static class DancerActions
     public static readonly ActionRef Tillana = new(25790, "Tillana", ActionKind.Gcd, 82);
     public static readonly ActionRef FanDanceIV = new(25791, "Fan Dance IV", ActionKind.OGcd, 86);
     public static readonly ActionRef StarfallDance = new(25792, "Starfall Dance", ActionKind.Gcd, 90);
-    public static readonly ActionRef LastDance = new(36983, "Last Dance", ActionKind.Gcd, 1);
-    public static readonly ActionRef FinishingMove = new(36984, "Finishing Move", ActionKind.Gcd, 1);
-    public static readonly ActionRef DanceOfTheDawn = new(36985, "Dance of the Dawn", ActionKind.Gcd, 1);
+    public static readonly ActionRef LastDance = new(36983, "Last Dance", ActionKind.Gcd, 92);
+    public static readonly ActionRef FinishingMove = new(36984, "Finishing Move", ActionKind.Gcd, 96);
+    public static readonly ActionRef DanceOfTheDawn = new(36985, "Dance of the Dawn", ActionKind.Gcd, 100);
     public static readonly ActionRef LegGraze = new(7554, "Leg Graze", ActionKind.OGcd, 6);
     public static readonly ActionRef SecondWind = new(7541, "Second Wind", ActionKind.OGcd, 8);
     public static readonly ActionRef FootGraze = new(7553, "Foot Graze", ActionKind.OGcd, 10);
