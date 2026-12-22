@@ -94,6 +94,7 @@ public sealed unsafe class ActionStateAdapter : IActionState
 
     public Func<bool>? CardTargetingAvailable { get; set; }
     public Func<bool>? GroundPlacementAvailable { get; set; }
+    public Func<uint, ulong>? NearbyEnemyForAction { get; set; }
 
     public bool CanUse(uint actionId, bool ignoreRecast = false) =>
         (!AstrologianCardTarget.IsCard(actionId) || CardTargetingAvailable?.Invoke() == true)
@@ -226,7 +227,9 @@ public sealed unsafe class ActionStateAdapter : IActionState
         // With the target. The parameter defaults to E0000000 - "no target" - and asking
         // whether a targeted action is usable on nothing always answers no, which silently
         // made every rule in every job unmatchable and left the button on its base attack.
-        var status = manager->GetActionStatus(ActionType.Action, actionId, _targetId);
+        var nearby = NearbyEnemyForAction?.Invoke(actionId) ?? 0;
+        var actionTarget = nearby != 0 ? nearby : _targetId;
+        var status = manager->GetActionStatus(ActionType.Action, actionId, actionTarget);
 
         // Asked again as the action would actually be used, when the target was the problem.
         //
@@ -266,7 +269,7 @@ public sealed unsafe class ActionStateAdapter : IActionState
         // only the retry can rescue was refused for the whole of every fight no matter what
         // the instant ask said.
         var statusIgnoringRecast = manager->GetActionStatus(
-            ActionType.Action, actionId, _targetId, checkRecastActive: false, checkCastingActive: false);
+            ActionType.Action, actionId, actionTarget, checkRecastActive: false, checkCastingActive: false);
 
         if (statusIgnoringRecast != 0 && _selfId != CombatSnapshot.NoTarget && _selfId != _targetId)
         {

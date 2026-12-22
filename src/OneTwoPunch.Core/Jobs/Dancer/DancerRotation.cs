@@ -52,7 +52,7 @@ public sealed class DancerRotation : JobRotationBase
             && (!c.Buff(A.TechnicalFinishBuff) || !c.Buff(A.FlourishingFinish)))
             .Because("Flourish after Tillana; do not overwrite stored finishers");
         p.OGcd(c => aoe && c.Has(A.FanDanceII) ? A.FanDanceII : A.FanDance)
-            .When(c => (aoe && c.Has(A.FanDanceII) ? AreaAttacking(c) : Attacking(c))
+            .When(c => attacking(c)
             && c.Dnc.Feathers > 0 && !c.Buff(A.ThreefoldFanDance)
             && (c.Dnc.Feathers == 4 || Burst(c) || !c.Has(A.Devilment)))
             .Because("spend feathers in buffs or before overcapping");

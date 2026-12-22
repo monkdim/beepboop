@@ -194,6 +194,9 @@ public sealed class Plugin : IDalamudPlugin
             Interop, Log, Party, () => _config.Enabled && _config.AetherialManipulationToTank,
             CardForRotationButton, () => Objects.LocalPlayer);
         _partyTargeting.GroundActionForButton = GroundActionForRotationButton;
+        _partyTargeting.EnemyActionForButton = EnemyActionForRotationButton;
+        _partyTargeting.NearbyEnemyForAction = NearbyEnemyForFanDance;
+        _actionState.NearbyEnemyForAction = NearbyEnemyForFanDance;
         _actionState.CardTargetingAvailable = () => _partyTargeting.IsActive;
         _actionState.GroundPlacementAvailable = () => _partyTargeting.IsActive;
 
@@ -549,7 +552,7 @@ public sealed class Plugin : IDalamudPlugin
         _icons.Enable();
 
         // Only install the press hook when teleport assistance or AST cards need it.
-        if (_pvpArmed || _config.AetherialManipulationToTank || Objects.LocalPlayer?.ClassJob.RowId == 33)
+        if (_pvpArmed || _config.AetherialManipulationToTank || Objects.LocalPlayer?.ClassJob.RowId is 33 or 38)
             _partyTargeting.Enable();
 
         if (!_pvpArmed && _config.LockMovementWhileCasting)
@@ -703,7 +706,7 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        if (jobId == 33 && !_partyTargeting.IsActive)
+        if (jobId is 33 or 38 && !_partyTargeting.IsActive)
             _partyTargeting.Enable();
 
         _job = rotation;
@@ -868,6 +871,18 @@ public sealed class Plugin : IDalamudPlugin
 
         return Resolve(mode)?.Action.Id ?? 0;
     }
+
+    private ulong NearbyEnemyForFanDance(uint actionId)
+    {
+        if (actionId != 16007 || !_config.Enabled || _pvpArmed || ClientState.IsPvP
+            || _job?.JobId != 38 || !_partyTargeting.IsActive || _frameSnapshot?.InCombat != true)
+            return 0;
+        return DancerFanTargeting.FindNearby(Objects, Svc.Targets.Target);
+    }
+
+    private uint EnemyActionForRotationButton(uint actionId) =>
+        _job?.JobId == 38 && Classify(actionId) == RotationMode.Aoe
+            && Resolve(RotationMode.Aoe)?.Action.Id == 16007 ? 16007u : 0;
 
     private uint GroundActionForRotationButton(uint actionId)
     {
