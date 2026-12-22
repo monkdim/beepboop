@@ -279,8 +279,11 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
 
         // The AoE button on too few enemies is almost always a mistake, not an intent. How
         // few is the job's to say: most area combos are a gain at two, Viper's at three.
+        // Switching requires a usable selected target; self-centered AoE can still work
+        // without one, whereas the single-target combo would simply stop.
         if (mode == RotationMode.Aoe
             && (settings.AoeFallsBackToSingleTarget || job.AlwaysUseSingleTargetBelowAoeMinimum)
+            && snapshot.HasTarget && snapshot.TargetIsHostile && !snapshot.InDowntime
             && snapshot.EnemiesInAoeRange < job.AoeMinimumEnemies)
         {
             effectiveMode = RotationMode.SingleTarget;
