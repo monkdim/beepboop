@@ -4,6 +4,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using OneTwoPunch.Core.Engine;
 using OneTwoPunch.Core.Jobs;
+using OneTwoPunch.Core.Jobs.Dancer;
 using OneTwoPunch.Core.Jobs.Healers;
 using OneTwoPunch.Core.Jobs.Machinist;
 using OneTwoPunch.Core.Model;
@@ -195,8 +196,8 @@ public sealed class Plugin : IDalamudPlugin
             CardForRotationButton, () => Objects.LocalPlayer);
         _partyTargeting.GroundActionForButton = GroundActionForRotationButton;
         _partyTargeting.EnemyActionForButton = EnemyActionForRotationButton;
-        _partyTargeting.NearbyEnemyForAction = NearbyEnemyForFanDance;
-        _actionState.NearbyEnemyForAction = NearbyEnemyForFanDance;
+        _partyTargeting.NearbyEnemyForAction = NearbyEnemyForDancerAction;
+        _actionState.NearbyEnemyForAction = NearbyEnemyForDancerAction;
         _actionState.CardTargetingAvailable = () => _partyTargeting.IsActive;
         _actionState.GroundPlacementAvailable = () => _partyTargeting.IsActive;
 
@@ -872,17 +873,21 @@ public sealed class Plugin : IDalamudPlugin
         return Resolve(mode)?.Action.Id ?? 0;
     }
 
-    private ulong NearbyEnemyForFanDance(uint actionId)
+    private ulong NearbyEnemyForDancerAction(uint actionId)
     {
-        if (actionId != 16007 || !_config.Enabled || _pvpArmed || ClientState.IsPvP
+        if (!DancerEnemyTarget.IsTargetedDamage(actionId) || !_config.Enabled || _pvpArmed || ClientState.IsPvP
             || _job?.JobId != 38 || !_partyTargeting.IsActive || _frameSnapshot?.InCombat != true)
             return 0;
-        return DancerFanTargeting.FindNearby(Objects, Svc.Targets.Target);
+        return DancerEnemyTargeting.FindNearby(actionId, Objects, Svc.Targets.Target);
     }
 
-    private uint EnemyActionForRotationButton(uint actionId) =>
-        _job?.JobId == 38 && Classify(actionId) == RotationMode.Aoe
-            && Resolve(RotationMode.Aoe)?.Action.Id == 16007 ? 16007u : 0;
+    private uint EnemyActionForRotationButton(uint actionId)
+    {
+        if (_job?.JobId != 38 || Classify(actionId) != RotationMode.Aoe)
+            return 0;
+        var action = Resolve(RotationMode.Aoe)?.Action.Id ?? 0;
+        return DancerEnemyTarget.IsTargetedDamage(action) ? action : 0;
+    }
 
     private uint GroundActionForRotationButton(uint actionId)
     {

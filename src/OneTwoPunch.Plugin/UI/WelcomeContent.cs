@@ -48,7 +48,7 @@ public static class WelcomeContent
         ImGui.TextColored(Muted, "A few little upgrades, made for your hands.");
         ImGui.Dummy(new Vector2(0, 5 * scale));
         Card("01", "Tiny levels, proper dancing", "Dancer now handles lower-level syncs too. Windmill advances into its combo and procs with enemies nearby, even if none is selected.", Mint, width, scale);
-        Card("02", "Feathers find their way", "No enemy selected? The AoE button aims Fan Dance I at the nearest eligible enemy within Windmill range. Your selected enemy takes priority.", Peach, width, scale);
+        Card("02", "Every dance finds its mark", "No enemy selected? Targeted AoE follow-ups now aim at a nearby eligible enemy too, including Fan Dance III, Saber Dance and your burst finishers.", Peach, width, scale);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
         ImGui.TextColored(Muted, "Changing the opener or globals-only mode mid-fight leaves the normal rotation in charge until your next pull.");
         ImGui.PopTextWrapPos();
