@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.98.0
+
+- Fix Dancer's self-centered AoE rules stalling on selected-target downtime while enemies are nearby. Windmill, Bladeshower and unlocked procs advance without an enemy selected during combat.
+- Below level 50 the AoE button uses Fan Dance I with a selected enemy; from level 50 Fan Dance II works without a selected enemy. Before Windmill unlocks, the AoE button uses the learned single-target combo.
+- Single-target fallback now requires a selected hostile target, allowing self-centered AoE to continue against a lone enemy when no target is selected.
+- Dancer recordings include combo state, selected-target flags, and readiness checks for learned AoE and feather actions.
+
 ## 1.0.97.0
 
 - Dancer's Cascade and Windmill buttons cover damage rotations at levels 60–100, including full Standard and Technical dances, Devilment, Flourish, Fan Dances, Saber Dance, Tillana, Starfall Dance, Last Dance, Finishing Move, and Dance of the Dawn as they unlock.
