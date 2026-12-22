@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.100.0
+
+- Extend Dancer's AoE target fallback to all its enemy-targeted damage actions: Fan Dances I/III/IV, Saber Dance, Starfall Dance, Last Dance, Dance of the Dawn, and single-target combo actions used at low levels.
+- Targetless AoE priorities can spend the corresponding procs and Esprit instead of holding them. Readiness and the button press both query the specific action against nearby eligible enemies within Windmill range.
+- A selected enemy keeps priority. The fallback does not change the player's selected target. Manual actions, partner selection and the single-target button keep their existing targeting.
+
 ## 1.0.99.0
 
 - Dancer's AoE button can aim Fan Dance I at the nearest living, targetable hostile within Windmill range when no valid enemy is selected. A selected enemy takes priority, and the player's selected target is not changed.

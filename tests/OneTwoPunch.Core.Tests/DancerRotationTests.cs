@@ -122,7 +122,15 @@ public sealed class DancerRotationTests
     {
         var snapshot = Snapshot().Buff(A.TechnicalFinishBuff.Id).Buff(A.DevilmentBuff.Id)
             .Buff(A.FlourishingFinish.Id, 30).Buff(A.DanceOfTheDawnReady.Id, 30)
-            .Buff(A.LastDanceReady.Id, 20).Buff(A.FinishingMoveReady.Id, 30).Build();
+            .Buff(A.LastDanceReady.Id, 20).Buff(A.FinishingMoveReady.Id, 30).Gauge(s =>
+            {
+                if (mode == RotationMode.Aoe)
+                {
+                    s.HasTarget = false;
+                    s.TargetIsHostile = false;
+                    s.InDowntime = true;
+                }
+            }).Build();
         var session = Session();
         Assert.Equal(A.Tillana.Id, session.Resolve(mode, snapshot, Filler()).Action.Id);
         snapshot.Gauges.Dancer.Esprit = 50;

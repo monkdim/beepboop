@@ -7,10 +7,12 @@ using OneTwoPunch.Core.Jobs.Dancer;
 
 namespace OneTwoPunch.Plugin.Services;
 
-public static unsafe class DancerFanTargeting
+public static unsafe class DancerEnemyTargeting
 {
-    public static ulong FindNearby(IObjectTable objects, IGameObject? selected)
+    public static ulong FindNearby(uint actionId, IObjectTable objects, IGameObject? selected)
     {
+        if (!DancerEnemyTarget.IsTargetedDamage(actionId))
+            return 0;
         if (objects.LocalPlayer is not { } player)
             return 0;
         var manager = ActionManager.Instance();
@@ -21,22 +23,22 @@ public static unsafe class DancerFanTargeting
             && (chosen.StatusFlags & StatusFlags.Hostile) != 0)
             return 0;
 
-        var candidates = new List<FanTargetCandidate>();
+        var candidates = new List<DancerEnemyCandidate>();
         foreach (var obj in objects)
         {
             if (obj is not IBattleNpc npc || npc.BattleNpcKind != BattleNpcSubKind.Combatant)
                 continue;
             var distance = Math.Max(0, Vector3.Distance(player.Position, npc.Position) - npc.HitboxRadius);
             if (!npc.IsTargetable || npc.IsDead || npc.CurrentHp == 0
-                || (npc.StatusFlags & StatusFlags.Hostile) == 0 || !float.IsFinite(distance) || distance > 5)
+                || (npc.StatusFlags & StatusFlags.Hostile) == 0 || !float.IsFinite(distance) || distance > DancerEnemyTarget.Radius)
                 continue;
             // A nearer enemy behind an obstacle must not hide another usable one.
             // This is only a readiness query; the normal action call enforces recasts.
-            if (manager->GetActionStatus(ActionType.Action, 16007, npc.GameObjectId,
+            if (manager->GetActionStatus(ActionType.Action, actionId, npc.GameObjectId,
                     checkRecastActive: false, checkCastingActive: false) != 0)
                 continue;
             candidates.Add(new(npc.GameObjectId, distance, true, true, false));
         }
-        return DancerFanTarget.Choose(candidates.ToArray());
+        return DancerEnemyTarget.Choose(candidates.ToArray());
     }
 }

@@ -137,7 +137,7 @@ public sealed class DancerLevelSyncTests
     [Fact]
     public void FanFallbackChoosesNearestAliveHostileWithinWindmillRange()
     {
-        FanTargetCandidate[] candidates =
+        DancerEnemyCandidate[] candidates =
         [
             new(10, 0.5f, false, true, false),
             new(11, 1f, true, true, true),
@@ -146,7 +146,7 @@ public sealed class DancerLevelSyncTests
             new(14, 4f, true, true, false),
             new(15, 2f, true, true, false),
         ];
-        Assert.Equal(15ul, DancerFanTarget.Choose(candidates));
+        Assert.Equal(15ul, DancerEnemyTarget.Choose(candidates));
     }
 
     [Theory]
@@ -158,15 +158,15 @@ public sealed class DancerLevelSyncTests
     [InlineData(1ul, float.PositiveInfinity)]
     public void InvalidOrDistantCandidatesNeverBecomeFanTargets(ulong id, float distance)
     {
-        Assert.Equal(0ul, DancerFanTarget.Choose([new(id, distance, true, true, false)]));
+        Assert.Equal(0ul, DancerEnemyTarget.Choose([new(id, distance, true, true, false)]));
     }
 
     [Fact]
     public void TargetChoiceIsStableAtEqualDistanceAndRechecksVanishedTargets()
     {
-        Assert.Equal(1ul, DancerFanTarget.Choose([new(2, 5f, true, true, false), new(1, 5f, true, true, false)]));
-        Assert.Equal(2ul, DancerFanTarget.Choose([new(1, 2f, true, true, true), new(2, 3f, true, true, false)]));
-        Assert.Equal(0ul, DancerFanTarget.Choose([]));
+        Assert.Equal(1ul, DancerEnemyTarget.Choose([new(2, 5f, true, true, false), new(1, 5f, true, true, false)]));
+        Assert.Equal(2ul, DancerEnemyTarget.Choose([new(1, 2f, true, true, true), new(2, 3f, true, true, false)]));
+        Assert.Equal(0ul, DancerEnemyTarget.Choose([]));
     }
 
     [Fact]

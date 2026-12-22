@@ -25,7 +25,9 @@ public sealed class DancerRotation : JobRotationBase
         $"combo={s.LastComboAction}:{s.ComboTimeRemaining:0.0}s target={s.HasTarget}/{s.TargetIsHostile}";
 
     public override string DescribeReadiness(CombatSnapshot s, IActionState actions) =>
-        string.Join(" | ", new[] { A.Windmill, A.Bladeshower, A.RisingWindmill, A.Bloodshower, A.FanDance, A.FanDanceII }
+        string.Join(" | ", new[] { A.Windmill, A.Bladeshower, A.RisingWindmill, A.Bloodshower,
+            A.FanDance, A.FanDanceII, A.FanDanceIII, A.FanDanceIV, A.SaberDance,
+            A.StarfallDance, A.LastDance, A.DanceOfTheDawn }
             .Where(a => s.Level >= a.Level).Select(a => Probe(actions, a)));
 
     protected override void Build()
@@ -43,8 +45,8 @@ public sealed class DancerRotation : JobRotationBase
         p.OGcd(A.Devilment).When(c => attacking(c) && c.InCombat &&
             (!c.Has(A.TechnicalStep) || c.Buff(A.TechnicalFinishBuff)))
             .Because("align Devilment with Technical Finish");
-        p.OGcd(A.FanDanceIV).When(c => Attacking(c) && c.Buff(A.FourfoldFanDance));
-        p.OGcd(A.FanDanceIII).When(c => Attacking(c) && c.Buff(A.ThreefoldFanDance));
+        p.OGcd(A.FanDanceIV).When(c => attacking(c) && c.Buff(A.FourfoldFanDance));
+        p.OGcd(A.FanDanceIII).When(c => attacking(c) && c.Buff(A.ThreefoldFanDance));
         p.OGcd(A.Flourish).When(c => attacking(c) && c.InCombat
             && !c.Buff(A.ThreefoldFanDance) && !c.Buff(A.FourfoldFanDance)
             && !c.Buff(A.FinishingMoveReady)
@@ -62,26 +64,26 @@ public sealed class DancerRotation : JobRotationBase
         p.Gcd(A.StandardStep).When(c => !Dancing(c) && !c.Buff(A.StandardFinishBuff)
             && !c.Buff(A.TechnicalFinishBuff) && !c.Buff(A.FinishingMoveReady)
             && (!c.InCombat || attacking(c)));
-        p.Gcd(A.StarfallDance).When(c => Attacking(c) && c.Buff(A.FlourishingStarfall)
+        p.Gcd(A.StarfallDance).When(c => attacking(c) && c.Buff(A.FlourishingStarfall)
             && c.BuffTime(A.FlourishingStarfall) <= c.GcdTotal + 0.5f);
-        p.Gcd(A.LastDance).When(c => Attacking(c) && c.Buff(A.LastDanceReady)
+        p.Gcd(A.LastDance).When(c => attacking(c) && c.Buff(A.LastDanceReady)
             && c.BuffTime(A.LastDanceReady) <= c.GcdTotal + 0.5f);
         p.Gcd(A.TechnicalStep).When(c => attacking(c) && c.InCombat)
             .Because("keep the two-minute raid buff on time");
 
         // Spend existing gauge before Tillana, or use Tillana to fund Dawn at zero gauge.
-        p.Gcd(A.DanceOfTheDawn).When(c => Attacking(c)
+        p.Gcd(A.DanceOfTheDawn).When(c => attacking(c)
             && c.Buff(A.DanceOfTheDawnReady) && c.Dnc.Esprit >= 50);
-        p.Gcd(A.SaberDance).When(c => Attacking(c) && c.Dnc.Esprit >= 80)
+        p.Gcd(A.SaberDance).When(c => attacking(c) && c.Dnc.Esprit >= 80)
             .Because("make room before the next Esprit gain");
         p.Gcd(A.Tillana).When(c => attacking(c) && c.Buff(A.FlourishingFinish)
             && (c.Dnc.Esprit < 50 || c.BuffTime(A.FlourishingFinish) <= c.GcdTotal + 0.5f));
-        p.Gcd(A.LastDance).When(c => Attacking(c) && c.Buff(A.LastDanceReady)
+        p.Gcd(A.LastDance).When(c => attacking(c) && c.Buff(A.LastDanceReady)
             && (Burst(c) || !TechnicalSoon(c) || c.BuffTime(A.LastDanceReady) < c.Cd(A.TechnicalStep) + 9f));
         p.Gcd(A.FinishingMove).When(c => attacking(c) && c.Buff(A.FinishingMoveReady)
             && !c.Buff(A.LastDanceReady)).Because("instant Standard refresh after spending Last Dance");
-        p.Gcd(A.StarfallDance).When(c => Attacking(c) && c.Buff(A.FlourishingStarfall));
-        p.Gcd(A.SaberDance).When(c => Attacking(c) && c.Dnc.Esprit >= 50
+        p.Gcd(A.StarfallDance).When(c => attacking(c) && c.Buff(A.FlourishingStarfall));
+        p.Gcd(A.SaberDance).When(c => attacking(c) && c.Dnc.Esprit >= 50
             && (Burst(c) || c.Buff(A.FlourishingFinish)));
         p.Gcd(A.StandardStep).When(c => !Dancing(c) && !c.Buff(A.FinishingMoveReady)
             && (!c.InCombat || attacking(c)));
