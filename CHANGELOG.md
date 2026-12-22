@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.99.0
+
+- Dancer's AoE button can aim Fan Dance I at the nearest living, targetable hostile within Windmill range when no valid enemy is selected. A selected enemy takes priority, and the player's selected target is not changed.
+- Both readiness and the actual button press use the fallback recipient. The recipient is checked again at the press; no extra action or automatic button press is generated.
+- The fallback is limited to the armed PvE Dancer AoE button. Manual Fan Dance, single-target buttons, other jobs and PvP retain their existing targeting.
+
 ## 1.0.98.0
 
 - Fix Dancer's self-centered AoE rules stalling on selected-target downtime while enemies are nearby. Windmill, Bladeshower and unlocked procs advance without an enemy selected during combat.

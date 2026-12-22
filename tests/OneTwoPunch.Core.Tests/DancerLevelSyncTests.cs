@@ -113,12 +113,60 @@ public sealed class DancerLevelSyncTests
     [InlineData(40, 15993u)]
     [InlineData(50, 16008u)]
     [InlineData(59, 16008u)]
-    public void OnlyTheSelfCenteredFanCanBeUsedWithoutAnEnemySelected(byte level, uint expected)
+    public void MissingFallbackRecipientStillAllowsSelfCenteredFanOnly(byte level, uint expected)
     {
         var snapshot = Targetless(level);
         snapshot.GcdRemaining = 1.8f;
         snapshot.Gauges.Dancer.Feathers = 2;
-        Assert.Equal(expected, Session().Resolve(RotationMode.Aoe, snapshot, Filler()).Action.Id);
+        Assert.Equal(expected, Session().Resolve(RotationMode.Aoe, snapshot, Filler().Unusable(A.FanDance.Id)).Action.Id);
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(40)]
+    [InlineData(49)]
+    public void AoEWeavesFanOneWhenNearbyFallbackMakesItUsable(byte level)
+    {
+        var snapshot = Targetless(level);
+        snapshot.GcdRemaining = 1.8f;
+        snapshot.Gauges.Dancer.Feathers = 2;
+        Assert.Equal(A.FanDance.Id, Session().Resolve(RotationMode.Aoe, snapshot, Filler()).Action.Id);
+        Assert.NotEqual(A.FanDance.Id, Session().Resolve(RotationMode.SingleTarget, snapshot, Filler()).Action.Id);
+    }
+
+    [Fact]
+    public void FanFallbackChoosesNearestAliveHostileWithinWindmillRange()
+    {
+        FanTargetCandidate[] candidates =
+        [
+            new(10, 0.5f, false, true, false),
+            new(11, 1f, true, true, true),
+            new(12, 1.1f, true, false, false),
+            new(13, 7f, true, true, false),
+            new(14, 4f, true, true, false),
+            new(15, 2f, true, true, false),
+        ];
+        Assert.Equal(15ul, DancerFanTarget.Choose(candidates));
+    }
+
+    [Theory]
+    [InlineData(0ul, 1f)]
+    [InlineData(0xE0000000ul, 1f)]
+    [InlineData(1ul, -1f)]
+    [InlineData(1ul, 5.1f)]
+    [InlineData(1ul, float.NaN)]
+    [InlineData(1ul, float.PositiveInfinity)]
+    public void InvalidOrDistantCandidatesNeverBecomeFanTargets(ulong id, float distance)
+    {
+        Assert.Equal(0ul, DancerFanTarget.Choose([new(id, distance, true, true, false)]));
+    }
+
+    [Fact]
+    public void TargetChoiceIsStableAtEqualDistanceAndRechecksVanishedTargets()
+    {
+        Assert.Equal(1ul, DancerFanTarget.Choose([new(2, 5f, true, true, false), new(1, 5f, true, true, false)]));
+        Assert.Equal(2ul, DancerFanTarget.Choose([new(1, 2f, true, true, true), new(2, 3f, true, true, false)]));
+        Assert.Equal(0ul, DancerFanTarget.Choose([]));
     }
 
     [Fact]

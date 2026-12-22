@@ -61,6 +61,8 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
 
     public bool IsActive => _hook is { IsEnabled: true };
     public Func<uint, uint>? GroundActionForButton { get; set; }
+    public Func<uint, uint>? EnemyActionForButton { get; set; }
+    public Func<uint, ulong>? NearbyEnemyForAction { get; set; }
 
     /// <summary>How many presses have been pointed at a tank.</summary>
     public long TimesRedirected => _redirected;
@@ -121,6 +123,18 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
     {
         try
         {
+            var enemyAction = actionType == ActionType.Action ? EnemyActionForButton?.Invoke(actionId) ?? 0 : 0;
+            if (enemyAction != 0)
+            {
+                var recipient = NearbyEnemyForAction?.Invoke(enemyAction) ?? 0;
+                if (recipient != 0)
+                {
+                    // Resolve the recipient again at the actual press. Do not change the
+                    // selected target, or issue a second action request.
+                    actionId = enemyAction;
+                    targetId = recipient;
+                }
+            }
             var groundAction = actionType == ActionType.Action ? GroundActionForButton?.Invoke(actionId) ?? 0 : 0;
             if (groundAction != 0)
             {
