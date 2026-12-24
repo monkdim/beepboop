@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.101.0
+
+- Samurai: level-aware combo branches, Meikyo finisher use and reuse, lower-level Kenki spender fallbacks, AoE Shoha/Namikiri, and Sen carryover recovery.
+- AoE uses the learned single-target combo before Fuga, and builds Ka at levels 40–44 before Oka unlocks. Ikishoten avoids AoE Kenki overflow; Enpi is reachable when out of melee range.
+
 ## 1.0.100.0
 
 - Extend Dancer's AoE target fallback to all its enemy-targeted damage actions: Fan Dances I/III/IV, Saber Dance, Starfall Dance, Last Dance, Dance of the Dawn, and single-target combo actions used at low levels.
