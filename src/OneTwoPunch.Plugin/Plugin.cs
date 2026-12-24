@@ -5,6 +5,7 @@ using Dalamud.Plugin.Services;
 using OneTwoPunch.Core.Engine;
 using OneTwoPunch.Core.Jobs;
 using OneTwoPunch.Core.Jobs.Dancer;
+using OneTwoPunch.Core.Jobs.Samurai;
 using OneTwoPunch.Core.Jobs.Healers;
 using OneTwoPunch.Core.Jobs.Machinist;
 using OneTwoPunch.Core.Model;
@@ -196,8 +197,8 @@ public sealed class Plugin : IDalamudPlugin
             CardForRotationButton, () => Objects.LocalPlayer);
         _partyTargeting.GroundActionForButton = GroundActionForRotationButton;
         _partyTargeting.EnemyActionForButton = EnemyActionForRotationButton;
-        _partyTargeting.NearbyEnemyForAction = NearbyEnemyForDancerAction;
-        _actionState.NearbyEnemyForAction = NearbyEnemyForDancerAction;
+        _partyTargeting.NearbyEnemyForAction = NearbyEnemyForAoeAction;
+        _actionState.NearbyEnemyForAction = NearbyEnemyForAoeAction;
         _actionState.CardTargetingAvailable = () => _partyTargeting.IsActive;
         _actionState.GroundPlacementAvailable = () => _partyTargeting.IsActive;
 
@@ -553,7 +554,7 @@ public sealed class Plugin : IDalamudPlugin
         _icons.Enable();
 
         // Only install the press hook when teleport assistance or AST cards need it.
-        if (_pvpArmed || _config.AetherialManipulationToTank || Objects.LocalPlayer?.ClassJob.RowId is 33 or 38)
+        if (_pvpArmed || _config.AetherialManipulationToTank || Objects.LocalPlayer?.ClassJob.RowId is 33 or 34 or 38)
             _partyTargeting.Enable();
 
         if (!_pvpArmed && _config.LockMovementWhileCasting)
@@ -707,7 +708,7 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        if (jobId is 33 or 38 && !_partyTargeting.IsActive)
+        if (jobId is 33 or 34 or 38 && !_partyTargeting.IsActive)
             _partyTargeting.Enable();
 
         _job = rotation;
@@ -873,21 +874,28 @@ public sealed class Plugin : IDalamudPlugin
         return Resolve(mode)?.Action.Id ?? 0;
     }
 
-    private ulong NearbyEnemyForDancerAction(uint actionId)
+    private ulong NearbyEnemyForAoeAction(uint actionId)
     {
-        if (!DancerEnemyTarget.IsTargetedDamage(actionId) || !_config.Enabled || _pvpArmed || ClientState.IsPvP
-            || _job?.JobId != 38 || !_partyTargeting.IsActive || _frameSnapshot?.InCombat != true)
+        if (!IsNearbyTargetedAction(actionId) || !_config.Enabled || _pvpArmed || ClientState.IsPvP
+            || !_partyTargeting.IsActive || _frameSnapshot?.InCombat != true)
             return 0;
-        return DancerEnemyTargeting.FindNearby(actionId, Objects, Svc.Targets.Target);
+        return NearbyEnemyTargeting.FindNearby(actionId, Objects, Svc.Targets.Target);
     }
 
     private uint EnemyActionForRotationButton(uint actionId)
     {
-        if (_job?.JobId != 38 || Classify(actionId) != RotationMode.Aoe)
+        if (_job?.JobId is not (34 or 38) || Classify(actionId) != RotationMode.Aoe)
             return 0;
         var action = Resolve(RotationMode.Aoe)?.Action.Id ?? 0;
-        return DancerEnemyTarget.IsTargetedDamage(action) ? action : 0;
+        return IsNearbyTargetedAction(action) ? action : 0;
     }
+
+    private bool IsNearbyTargetedAction(uint actionId) => _job?.JobId switch
+    {
+        34 => SamuraiEnemyTarget.IsTargetedDamage(actionId),
+        38 => DancerEnemyTarget.IsTargetedDamage(actionId),
+        _ => false,
+    };
 
     private uint GroundActionForRotationButton(uint actionId)
     {
@@ -1059,7 +1067,19 @@ public sealed class Plugin : IDalamudPlugin
         if (_frameSnapshot is null)
             return null;
 
-        var suggestion = _session.Resolve(mode, _frameSnapshot, _actionState);
+        // ST and AoE share a frame, but only AoE may query an automatic enemy recipient.
+        // Keep their readiness caches separate, and restore the scope after nested queries.
+        var previousNearbyTargets = _actionState.UseNearbyTargets;
+        _actionState.UseNearbyTargets = mode == RotationMode.Aoe;
+        Suggestion suggestion;
+        try
+        {
+            suggestion = _session.Resolve(mode, _frameSnapshot, _actionState);
+        }
+        finally
+        {
+            _actionState.UseNearbyTargets = previousNearbyTargets;
+        }
 
         // Recorded now, while it is still true. The hook answers with this form, so it is
         // what the game will report having cast.

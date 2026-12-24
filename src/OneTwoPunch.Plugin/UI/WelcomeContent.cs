@@ -48,7 +48,7 @@ public static class WelcomeContent
         ImGui.TextColored(Muted, "A few little upgrades, made for your hands.");
         ImGui.Dummy(new Vector2(0, 5 * scale));
         Card("01", "Samurai across level syncs", "Samurai chooses learned combo branches and spends Meikyo stacks correctly. Lower-level Kenki spenders stay available.", Mint, width, scale);
-        Card("02", "More of your damage kit", "Samurai AoE includes Shoha and Namikiri follow-ups. Check the release notes for fixes and live testing details.", Peach, width, scale);
+        Card("02", "No target? Keep slashing", "Samurai AoE now aims targeted damage at a nearby eligible enemy when none is selected. Your selected enemy keeps priority.", Peach, width, scale);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
         ImGui.TextColored(Muted, "Changing the opener or globals-only mode mid-fight leaves the normal rotation in charge until your next pull.");
         ImGui.PopTextWrapPos();

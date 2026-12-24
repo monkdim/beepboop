@@ -171,6 +171,11 @@ public sealed class SamuraiRotation : JobRotationBase
         p.Gcd(A.Enpi)
             .When(c => !c.InRange)
             .Because("out of range");
+
+        // Readiness can find an AoE fallback recipient. Only the AoE press hook uses
+        // that recipient; keep ST damage dependent on the player's selected enemy.
+        foreach (var rule in p.Rules.Skip(2))
+            rule.When(c => c.HasTarget);
     }
 
     private void BuildAoe()
@@ -190,17 +195,17 @@ public sealed class SamuraiRotation : JobRotationBase
         // when Second Wind is unavailable.
         p.OGcd(A.Bloodbath).When(c => c.Hurt).Because("you are hurt and Second Wind is down");
 
-        p.OGcd(A.Ikishoten).When(c => !c.Downtime && c.Sam.Kenki <= 50).Because("burst window");
+        p.OGcd(A.Ikishoten).When(c => (!c.Downtime || c.InCombat && c.Snapshot.EnemiesInAoeRange > 0) && c.Sam.Kenki <= 50).Because("burst window");
 
         p.OGcd(A.Zanshin)
             .When(c => c.Buff(A.ZanshinReady) && c.Sam.Kenki >= 50);
 
         p.OGcd(A.HissatsuGuren)
-            .When(c => !c.Downtime && c.Sam.Kenki >= 25)
+            .When(c => (!c.Downtime || c.InCombat && c.Snapshot.EnemiesInAoeRange > 0) && c.Sam.Kenki >= 25)
             .Because("Kenki spend");
 
         p.OGcd(A.MeikyoShisui)
-            .When(c => !c.Downtime && !c.Buff(A.MeikyoShisuiBuff) && c.ComboBroken);
+            .When(c => (!c.Downtime || c.InCombat && c.Snapshot.EnemiesInAoeRange > 0) && !c.Buff(A.MeikyoShisuiBuff) && c.ComboBroken);
 
         p.OGcd(c => c.Has(A.HissatsuKyuten) ? A.HissatsuKyuten : A.HissatsuShinten)
             .When(c => c.Sam.Kenki >= 50)

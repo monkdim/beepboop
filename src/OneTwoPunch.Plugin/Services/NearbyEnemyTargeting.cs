@@ -4,14 +4,15 @@ using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using OneTwoPunch.Core.Jobs.Dancer;
+using OneTwoPunch.Core.Jobs.Samurai;
 
 namespace OneTwoPunch.Plugin.Services;
 
-public static unsafe class DancerEnemyTargeting
+public static unsafe class NearbyEnemyTargeting
 {
     public static ulong FindNearby(uint actionId, IObjectTable objects, IGameObject? selected)
     {
-        if (!DancerEnemyTarget.IsTargetedDamage(actionId))
+        if (!DancerEnemyTarget.IsTargetedDamage(actionId) && !SamuraiEnemyTarget.IsTargetedDamage(actionId))
             return 0;
         if (objects.LocalPlayer is not { } player)
             return 0;
