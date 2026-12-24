@@ -24,7 +24,8 @@ public sealed class SamuraiRotation : JobRotationBase
 
     public override ActionRef AoeButton => A.Fuga;
 
-    public override float AoeRadius => 8f;
+    public override float AoeRadius => 5f;
+    public override bool AoeCenteredOnPlayer => true;
 
     public override IReadOnlyList<ActionRef> AllActions => A.All;
 
@@ -101,7 +102,7 @@ public sealed class SamuraiRotation : JobRotationBase
             .Because("Zanshin Ready");
 
         // Held until Ikishoten has been spent, so the two do not compete for the same Kenki.
-        p.OGcd(A.HissatsuSenei)
+        p.OGcd(c => c.Has(A.HissatsuSenei) ? A.HissatsuSenei : A.HissatsuGuren)
             .When(c => !c.Downtime && c.Sam.Kenki >= 25 && !c.Ready(A.Ikishoten))
             .Because("biggest Kenki spend");
 
@@ -112,7 +113,7 @@ public sealed class SamuraiRotation : JobRotationBase
         // Meikyo's real job is getting the two self-buffs back up: it hands out combo
         // finishers for free, which is how a dropped Fugetsu gets fixed without losing GCDs.
         p.OGcd(A.MeikyoShisui)
-            .When(c => !c.Downtime && !c.Buff(A.MeikyoShisuiBuff) && !HasBothBuffs(c))
+            .When(c => !c.Downtime && !c.Buff(A.MeikyoShisuiBuff) && c.ComboBroken)
             .Because("restore Fugetsu and Fuka");
 
         // Kenki caps at 100 and Senei wants 25 held back for it.
@@ -136,6 +137,7 @@ public sealed class SamuraiRotation : JobRotationBase
         p.Gcd(A.TendoSetsugekka)
             .When(c => c.Sam.SenCount == 3 && c.Buff(A.Tendo));
 
+        p.Gcd(A.TenkaGoken).When(c => !c.Has(A.MidareSetsugekka) && c.Sam.SenCount == 2);
         p.Gcd(A.MidareSetsugekka)
             .When(c => c.Sam.SenCount == 3);
 
@@ -149,22 +151,22 @@ public sealed class SamuraiRotation : JobRotationBase
 
         // Combo finishers.
         p.Gcd(A.Gekko)
-            .When(c => c.ComboIs(A.Jinpu) || (c.Buff(A.MeikyoShisuiBuff) && NeedsFugetsu(c)))
+            .When(c => c.ComboIs(A.Jinpu) || (c.Buff(A.MeikyoShisuiBuff) && ChooseBranch(c) == Branch.Moon))
             .Needs(PositionalHint.Rear);
 
         p.Gcd(A.Kasha)
-            .When(c => c.ComboIs(A.Shifu) || (c.Buff(A.MeikyoShisuiBuff) && NeedsFuka(c)))
+            .When(c => c.ComboIs(A.Shifu) || (c.Buff(A.MeikyoShisuiBuff) && ChooseBranch(c) == Branch.Flower))
             .Needs(PositionalHint.Flank);
 
         p.Gcd(A.Yukikaze)
-            .When(c => OnTheStarter(c) && ChooseBranch(c) == Branch.Ice);
+            .When(c => (OnTheStarter(c) || c.Buff(A.MeikyoShisuiBuff)) && ChooseBranch(c) == Branch.Ice);
 
         // Second step of the combo. Which branch depends on which buff is dropping and
         // which Sen is still missing - this is the decision the job is actually about.
         p.Gcd(A.Jinpu).When(c => OnTheStarter(c) && ChooseBranch(c) == Branch.Moon);
         p.Gcd(A.Shifu).When(c => OnTheStarter(c) && ChooseBranch(c) == Branch.Flower);
 
-        p.Gcd(c => Starter(c));
+        p.Gcd(c => Starter(c)).When(c => c.InRange);
 
         p.Gcd(A.Enpi)
             .When(c => !c.InRange)
@@ -188,7 +190,7 @@ public sealed class SamuraiRotation : JobRotationBase
         // when Second Wind is unavailable.
         p.OGcd(A.Bloodbath).When(c => c.Hurt).Because("you are hurt and Second Wind is down");
 
-        p.OGcd(A.Ikishoten).When(c => !c.Downtime).Because("burst window");
+        p.OGcd(A.Ikishoten).When(c => !c.Downtime && c.Sam.Kenki <= 50).Because("burst window");
 
         p.OGcd(A.Zanshin)
             .When(c => c.Buff(A.ZanshinReady) && c.Sam.Kenki >= 50);
@@ -200,24 +202,36 @@ public sealed class SamuraiRotation : JobRotationBase
         p.OGcd(A.MeikyoShisui)
             .When(c => !c.Downtime && !c.Buff(A.MeikyoShisuiBuff) && c.ComboBroken);
 
-        p.OGcd(A.HissatsuKyuten)
+        p.OGcd(c => c.Has(A.HissatsuKyuten) ? A.HissatsuKyuten : A.HissatsuShinten)
             .When(c => c.Sam.Kenki >= 50)
             .Because("spend Kenki before it caps");
 
+        p.OGcd(A.Shoha).When(c => c.Sam.Meditation >= 3);
+        p.Gcd(A.TendoKaeshiSetsugekka).When(c => c.Buff(A.TendoKaeshiSetsugekkaBuff));
+        p.Gcd(A.KaeshiSetsugekka).When(c => c.Buff(A.KaeshiSetsugekkaBuff));
+        p.Gcd(A.KaeshiNamikiri);
+        p.Gcd(A.OgiNamikiri).When(c => c.Buff(A.OgiNamikiriReady) && HasBothBuffs(c) && !c.Moving);
         p.Gcd(A.TendoKaeshiGoken).When(c => c.Buff(A.TendoKaeshiGokenBuff));
         p.Gcd(A.KaeshiGoken).When(c => c.Buff(A.KaeshiGokenBuff));
 
-        p.Gcd(A.TendoGoken).When(c => c.Sam.SenCount >= 2 && c.Buff(A.Tendo));
-        p.Gcd(A.TenkaGoken).When(c => c.Sam.SenCount >= 2);
+        p.Gcd(A.TendoSetsugekka).When(c => c.Sam.SenCount == 3 && c.Buff(A.Tendo));
+        p.Gcd(A.MidareSetsugekka).When(c => c.Sam.SenCount == 3);
+        p.Gcd(A.TendoGoken).When(c => c.Sam.SenCount == 2 && c.Buff(A.Tendo));
+        p.Gcd(A.TenkaGoken).When(c => c.Sam.SenCount == 2);
 
         // Mangetsu and Oka refresh the same two buffs as the single-target branches.
         p.Gcd(A.Mangetsu)
-            .When(c => (c.ComboIs(A.Fuko) || c.ComboIs(A.Fuga))
+            .When(c => (c.ComboIs(A.Fuko) || c.ComboIs(A.Fuga) || c.Buff(A.MeikyoShisuiBuff))
                        && (NeedsFugetsu(c) || !c.Sam.HasGetsu));
 
-        p.Gcd(A.Oka).When(c => c.ComboIs(A.Fuko) || c.ComboIs(A.Fuga));
+        p.Gcd(A.Oka).When(c => c.ComboIs(A.Fuko) || c.ComboIs(A.Fuga) || c.Buff(A.MeikyoShisuiBuff));
 
-        p.Gcd(c => c.Has(A.Fuko) ? A.Fuko : A.Fuga);
+        p.Gcd(A.Kasha).When(c => !c.Has(A.Oka) && c.Has(A.Kasha) && c.ComboIs(A.Shifu));
+        p.Gcd(A.Shifu).When(c => !c.Has(A.Oka) && c.Has(A.Kasha) && c.Sam.HasGetsu && !c.Sam.HasKa && OnTheStarter(c));
+        p.Gcd(c => Starter(c)).When(c => !c.Has(A.Oka) && c.Has(A.Kasha) && c.Sam.HasGetsu && !c.Sam.HasKa);
+        p.Gcd(A.Jinpu).When(c => !c.Has(A.Fuga) && OnTheStarter(c) && ChooseBranch(c) == Branch.Moon);
+        p.Gcd(A.Shifu).When(c => !c.Has(A.Fuga) && OnTheStarter(c) && ChooseBranch(c) == Branch.Flower);
+        p.Gcd(c => c.Has(A.Fuko) ? A.Fuko : c.Has(A.Fuga) ? A.Fuga : Starter(c));
     }
 
     /// <summary>
@@ -266,16 +280,16 @@ public sealed class SamuraiRotation : JobRotationBase
         if (NeedsFuka(c))
             return Branch.Flower;
 
-        if (!c.Sam.HasSetsu)
+        if (c.Has(A.Yukikaze) && !c.Sam.HasSetsu)
             return Branch.Ice;
 
-        if (!c.Sam.HasKa)
+        if (c.Has(A.Kasha) && !c.Sam.HasKa)
             return Branch.Flower;
 
-        if (!c.Sam.HasGetsu)
+        if (c.Has(A.Gekko) && !c.Sam.HasGetsu)
             return Branch.Moon;
 
-        return Branch.Ice;
+        return c.Has(A.Yukikaze) ? Branch.Ice : c.Has(A.Shifu) ? Branch.Flower : Branch.Moon;
     }
 
     /// <summary>
