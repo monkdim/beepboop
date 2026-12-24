@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.102.0
+
+- Samurai's AoE button now uses a nearby eligible enemy for its targeted damage attacks when no valid enemy is selected, including Guren, Shoha, Zanshin and Namikiri/Iaijutsu follow-ups. Each attack is checked against the actual recipient and rechecked at the press.
+- Nearby enemies keep the AoE cooldown priorities active without a selected target. A selected enemy retains priority; fallback aiming does not change the selected target.
+- Manual abilities, movement actions and the single-target button retain their normal targeting. Dancer keeps its existing fallback behavior.
+
 ## 1.0.101.0
 
 - Samurai: level-aware combo branches, Meikyo finisher use and reuse, lower-level Kenki spender fallbacks, AoE Shoha/Namikiri, and Sen carryover recovery.

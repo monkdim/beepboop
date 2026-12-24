@@ -14,7 +14,8 @@ namespace OneTwoPunch.Plugin.Services;
 /// </summary>
 public sealed unsafe class ActionStateAdapter : IActionState
 {
-    private readonly Dictionary<uint, Entry> _cache = [];
+    private readonly Dictionary<(uint Action, bool NearbyTargets), Entry> _cache = [];
+    public bool UseNearbyTargets { get; set; }
     private byte _level = 1;
     private ulong _targetId = CombatSnapshot.NoTarget;
 
@@ -129,11 +130,12 @@ public sealed unsafe class ActionStateAdapter : IActionState
 
     private Entry Lookup(uint actionId)
     {
-        if (_cache.TryGetValue(actionId, out var cached))
+        var key = (actionId, UseNearbyTargets);
+        if (_cache.TryGetValue(key, out var cached))
             return cached;
 
         var entry = Read(actionId);
-        _cache[actionId] = entry;
+        _cache[key] = entry;
         return entry;
     }
 
@@ -227,7 +229,7 @@ public sealed unsafe class ActionStateAdapter : IActionState
         // With the target. The parameter defaults to E0000000 - "no target" - and asking
         // whether a targeted action is usable on nothing always answers no, which silently
         // made every rule in every job unmatchable and left the button on its base attack.
-        var nearby = NearbyEnemyForAction?.Invoke(actionId) ?? 0;
+        var nearby = UseNearbyTargets ? NearbyEnemyForAction?.Invoke(actionId) ?? 0 : 0;
         var actionTarget = nearby != 0 ? nearby : _targetId;
         var status = manager->GetActionStatus(ActionType.Action, actionId, actionTarget);
 
