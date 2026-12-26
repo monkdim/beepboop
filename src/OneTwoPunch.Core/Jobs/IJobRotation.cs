@@ -80,6 +80,9 @@ public interface IJobRotation
     /// </summary>
     ActionRef? BurstAction { get; }
 
+    /// <summary>Optional cooldown whose last use is tracked across both buttons for minute bursts.</summary>
+    ActionRef? MinuteBurstAction { get; }
+
     /// <summary>
     /// The job's own gauge in one short line, for the recorder. Null when the job has
     /// nothing worth saying.

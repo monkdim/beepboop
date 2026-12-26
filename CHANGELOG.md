@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.104.0
+
+- Samurai's single-target and AoE buttons now aim for one Meikyo Shisui during the first 20 seconds of each combat minute. They finish the current combo and wait for a safe weave. The scripted level 100 opener retains both uses.
+- Levels 50–75 use one charge. From 76 onward, an extra charge stays available for the next burst. Switching buttons or using Meikyo manually counts toward the same window.
+- Meikyo can take a weave ahead of Zanshin. When finishing a combo would open that weave, Ogi Namikiri can wait unless its timer is running low.
+- Each minute starts from the original pull time. If a charge is late, both buttons retry during the window. If the entire window passes, they save it for the next minute. Samurai recordings now include elapsed combat time.
+
 ## 1.0.103.0
 
 - Both Samurai buttons can weave Meikyo Shisui after a completed combo even while the combo timer is counting down. Meikyo gets the opening before Senei or Guren, which can also weave during a combo.

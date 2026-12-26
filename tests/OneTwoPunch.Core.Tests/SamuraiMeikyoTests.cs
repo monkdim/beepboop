@@ -46,7 +46,7 @@ public sealed class SamuraiMeikyoTests
     [Theory]
     [InlineData(RotationMode.SingleTarget)]
     [InlineData(RotationMode.Aoe)]
-    public void RechargedMeikyoReturnsAfterTheOpenerAndAgainAtTheNextBurst(RotationMode mode)
+    public void EarlyRefillsWaitForTheOddAndEvenBurstAfterTheOpener(RotationMode mode)
     {
         var session = Session(WeaveStyle.Double, opener: true);
         foreach (var step in session.Job.Opener!.Steps)
@@ -55,27 +55,159 @@ public sealed class SamuraiMeikyoTests
 
         var actions = Actions();
         var finisher = mode == RotationMode.Aoe ? A.Oka : A.Yukikaze;
-        foreach (var time in new[] { 55, 110 })
+        // Charging starts at the first use, 14 seconds before the pull.
+        foreach (var (refill, time) in new[] { (41, 60), (96, 120) })
         {
-            var pull = Pull().Combo(finisher.Id).At(time - 1).Gauge(s =>
+            var pull = Pull().Combo(finisher.Id).At(refill).Gauge(s =>
             {
-                s.CombatDuration = time - 1;
+                s.CombatDuration = refill;
                 s.Gauges.Samurai.Kenki = 50;
             }).Build();
             session.NotifyActionUsed(finisher.Id);
             var spend = mode == RotationMode.Aoe ? A.HissatsuGuren : A.HissatsuSenei;
-            actions.WithCharges(A.MeikyoShisui.Id, 0, 2).OnCooldown(spend.Id, 1);
+            actions.WithCharges(A.MeikyoShisui.Id, 1, 2).OnCooldown(spend.Id, time - refill);
+            Assert.NotEqual(A.MeikyoShisui.Id, session.Resolve(mode, pull, actions).Action.Id);
+            pull.Now = pull.CombatDuration = time - 0.1f;
             Assert.NotEqual(A.MeikyoShisui.Id, session.Resolve(mode, pull, actions).Action.Id);
             pull.Now = pull.CombatDuration = time;
-            actions.WithCharges(A.MeikyoShisui.Id, 1, 2).OnCooldown(spend.Id, 0);
+            actions.OnCooldown(spend.Id, 0);
             Assert.Equal(A.MeikyoShisui.Id, session.Resolve(mode, pull, actions).Action.Id);
             session.NotifyActionUsed(A.MeikyoShisui.Id);
             var active = Pull().At(time + 0.7).Gcd(0.9f).Buff(A.MeikyoShisuiBuff.Id, 19, 3)
-                .Gauge(s => s.Gauges.Samurai.Kenki = 50).Build();
+                .Gauge(s => { s.CombatDuration = time + 0.7f; s.Gauges.Samurai.Kenki = 50; }).Build();
             Assert.Equal(spend.Id, session.Resolve(mode, active, actions).Action.Id);
             session.NotifyActionUsed(spend.Id);
             Assert.Equal(ActionKind.Gcd, session.Resolve(mode, active, actions).Kind);
         }
+    }
+
+    [Fact]
+    public void BothButtonsShareOneUseEvenWithASecondChargeAndDelayedBuffs()
+    {
+        var session = Session(WeaveStyle.Double);
+        session.ApplySettings(session.Settings with { SuggestionHoldSeconds = 0.15f });
+        var actions = Actions().WithCharges(A.MeikyoShisui.Id, 2, 2);
+        var pull = Pull().At(360).Gauge(s => s.CombatDuration = 360).Build();
+        foreach (var mode in new[] { RotationMode.SingleTarget, RotationMode.Aoe, RotationMode.SingleTarget })
+            Assert.Equal(A.MeikyoShisui.Id, session.Resolve(mode, pull, actions).Action.Id);
+
+        session.NotifyActionUsed(A.MeikyoShisui.Id);
+        actions.WithCharges(A.MeikyoShisui.Id, 1, 2);
+        foreach (var time in new[] { 360.05f, 372f, 415f })
+        {
+            pull.Now = pull.CombatDuration = time;
+            Assert.NotEqual(A.MeikyoShisui.Id, session.Resolve(RotationMode.Aoe, pull, actions).Action.Id);
+            Assert.NotEqual(A.MeikyoShisui.Id, session.Resolve(RotationMode.SingleTarget, pull, actions).Action.Id);
+        }
+        pull.Now = pull.CombatDuration = 420;
+        Assert.Equal(A.MeikyoShisui.Id, session.Resolve(RotationMode.SingleTarget, pull, actions).Action.Id);
+    }
+
+    [Theory]
+    [InlineData(50)]
+    [InlineData(75)]
+    [InlineData(76)]
+    [InlineData(100)]
+    public void AChargeAtFiftyFiveWaitsForTheMinuteAndStillNeedsARealWeave(byte level)
+    {
+        var session = Session();
+        var actions = Actions().WithCharges(A.MeikyoShisui.Id, 1, level < 76 ? 1 : 2);
+        var pull = Pull(level).At(55).Gauge(s => s.CombatDuration = 55).Build();
+        uint Next() => session.Resolve(RotationMode.SingleTarget, pull, actions).Action.Id;
+        Assert.NotEqual(A.MeikyoShisui.Id, Next());
+        pull.Now = pull.CombatDuration = 60;
+        pull.GcdRemaining = 0.25f;
+        Assert.NotEqual(A.MeikyoShisui.Id, Next());
+        pull.GcdRemaining = 1.5f;
+        actions.WithCharges(A.MeikyoShisui.Id, 0, level < 76 ? 1 : 2);
+        Assert.NotEqual(A.MeikyoShisui.Id, Next());
+        actions.WithCharges(A.MeikyoShisui.Id, 1, level < 76 ? 1 : 2);
+        Assert.Equal(A.MeikyoShisui.Id, Next());
+    }
+
+    [Fact]
+    public void LateSingleChargeRecoversTowardTheOriginalSchedule()
+    {
+        var session = Session();
+        var actions = Actions();
+        var rechargeAt = 0f;
+        void Check(float time, bool expected)
+        {
+            actions.WithCharges(A.MeikyoShisui.Id, time >= rechargeAt ? 1 : 0, 1);
+            var pull = Pull(75).At(time).Gauge(s => s.CombatDuration = time).Build();
+            session.NotifyActionUsed(A.Gekko.Id);
+            var choice = session.Resolve(RotationMode.SingleTarget, pull, actions).Action;
+            Assert.Equal(expected, choice.Id == A.MeikyoShisui.Id);
+            if (expected)
+            {
+                session.NotifyActionUsed(choice.Id);
+                rechargeAt = time + 55;
+            }
+        }
+
+        Check(73, true);     // Missed the first 13 seconds of burst.
+        Check(120, false);   // No spare charge at level 75.
+        Check(128, true);
+        Check(180, false);
+        Check(183, true);
+        Check(238, false);   // Available again, but too early.
+        Check(240, true);
+    }
+
+    [Fact]
+    public void DelayOrMissingAnEntireWindowDoesNotMoveLaterBursts()
+    {
+        var session = Session();
+        var actions = Actions().WithCharges(A.MeikyoShisui.Id, 2, 2);
+        uint Next(float time, bool downtime = false) => session.Resolve(RotationMode.SingleTarget,
+            Pull().At(time).Downtime(downtime).Gauge(s => s.CombatDuration = time).Build(), actions).Action.Id;
+
+        Assert.NotEqual(A.MeikyoShisui.Id, Next(60, downtime: true));
+        Assert.Equal(A.MeikyoShisui.Id, Next(73));
+        session.NotifyActionUsed(A.MeikyoShisui.Id);
+        session.NotifyActionUsed(A.Gekko.Id);
+        Assert.Equal(A.MeikyoShisui.Id, Next(120));
+        session.NotifyActionUsed(A.MeikyoShisui.Id);
+        session.NotifyActionUsed(A.Kasha.Id);
+        Assert.NotEqual(A.MeikyoShisui.Id, Next(180, downtime: true));
+        Assert.NotEqual(A.MeikyoShisui.Id, Next(212));
+        Assert.Equal(A.MeikyoShisui.Id, Next(240));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ManualUseConsumesTheWindowUntilANewPull(bool reset)
+    {
+        var session = Session(WeaveStyle.Double);
+        var actions = Actions().WithCharges(A.MeikyoShisui.Id, 2, 2);
+        var pull = Pull().Combo(A.Jinpu.Id).Build();
+        Assert.NotEqual(A.MeikyoShisui.Id, session.Resolve(RotationMode.SingleTarget, pull, actions).Action.Id);
+        session.NotifyActionUsed(A.MeikyoShisui.Id);
+        pull.ComboTimeRemaining = 0;
+        Assert.NotEqual(A.MeikyoShisui.Id, session.Resolve(RotationMode.SingleTarget, pull, actions).Action.Id);
+        if (reset)
+            session.Reset();
+        else
+            session.Resolve(RotationMode.SingleTarget, Pull().OutOfCombat().Build(), actions);
+        Assert.Equal(A.MeikyoShisui.Id, session.Resolve(RotationMode.SingleTarget, pull, actions).Action.Id);
+    }
+
+    [Fact]
+    public void FinishTheComboBeforeOgiOnlyWhenItOpensAMeikyoWeave()
+    {
+        var actions = Actions();
+        uint Next(float ogiRemaining, WeaveStyle weave = WeaveStyle.Single)
+        {
+            var pull = Pull().Gcd(0).Combo(A.Jinpu.Id).Buff(A.OgiNamikiriReady.Id, ogiRemaining).Build();
+            return Session(weave).Resolve(RotationMode.SingleTarget, pull, actions).Action.Id;
+        }
+
+        Assert.Equal(A.Gekko.Id, Next(28));
+        Assert.Equal(A.OgiNamikiri.Id, Next(4));
+        Assert.Equal(A.OgiNamikiri.Id, Next(28, WeaveStyle.None));
+        actions.Unusable(A.MeikyoShisui.Id);
+        Assert.Equal(A.OgiNamikiri.Id, Next(28));
     }
 
     [Fact]

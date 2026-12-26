@@ -57,6 +57,9 @@ public sealed class RotationContext
 
     public float CombatDuration => _snapshot.CombatDuration;
 
+    /// <summary>Combat time of the last confirmed minute burst action this pull, if any.</summary>
+    public float? LastMinuteBurstAt { get; internal init; }
+
     public bool Moving => _snapshot.IsMoving;
 
     /// <summary>True while a cast is in flight. The game refuses every action during one.</summary>

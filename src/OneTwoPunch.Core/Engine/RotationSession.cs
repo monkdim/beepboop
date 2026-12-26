@@ -173,6 +173,8 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         }
     }
     private bool _wasInCombat;
+    private float _combatDuration;
+    private float? _lastMinuteBurstAt;
 
     /// <summary>
     /// The held suggestion per button, not per session.
@@ -251,6 +253,8 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
     /// <summary>Resets all per-pull state. Called on job change, zone change, wipe.</summary>
     public void Reset()
     {
+        _lastMinuteBurstAt = null;
+        _combatDuration = 0f;
         _weavesThisWindow = 0;
         _lastGcdRemaining = 0f;
         _openerStep = 0;
@@ -273,6 +277,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
     {
         TrackGcdWindow(snapshot);
         TrackCombat(snapshot);
+        _combatDuration = snapshot.CombatDuration;
 
         var effectiveMode = mode;
         string? modeNote = null;
@@ -293,7 +298,10 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         }
 
         var context = new RotationContext(
-            snapshot, actions, settings, effectiveMode, _weavesThisWindow, WeaveBudget);
+            snapshot, actions, settings, effectiveMode, _weavesThisWindow, WeaveBudget)
+        {
+            LastMinuteBurstAt = _lastMinuteBurstAt,
+        };
         var extra = ExtraFor(mode);
 
         var plan = extra?.Plan
@@ -863,6 +871,8 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         if (known
             && current.Suggestion.Action.Id != fresh.Action.Id
             && now - current.Since < settings.SuggestionHoldSeconds
+            // A spare charge can still read ready after use or after the window closed.
+            && current.Suggestion.Action.Id != job.MinuteBurstAction?.Id
             && context.Ready(current.Suggestion.Action)
             && (current.Suggestion.Kind == ActionKind.Gcd || context.CanWeave))
         {
@@ -881,6 +891,11 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
     /// </summary>
     public void NotifyActionUsed(uint actionId)
     {
+        // Both buttons are previewed every frame. Only a use (including manual presses)
+        // can consume the window. Pre-pull actions belong to the scripted opener.
+        if (_wasInCombat && job.MinuteBurstAction?.Id == actionId)
+            _lastMinuteBurstAt = _combatDuration;
+
         // Taken before the set is cleared: this press is judged against what was on offer
         // leading up to it, not against whatever gets suggested after it.
         var wasOurs = _suggestedSinceLastUse.Contains(actionId);
@@ -1009,6 +1024,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         // them a second time with the fight already running.
         if (!snapshot.InCombat)
         {
+            _lastMinuteBurstAt = null;
             // Keep what it did before wiping it. A rewind mid-pull is also worth counting:
             // combat dropping for a moment sends the step back to zero, and the guard against
             // starting an opener late then ends it for good on the very next frame.
