@@ -10,7 +10,7 @@ namespace OneTwoPunch.Core.Jobs.Samurai;
 /// self-buffs is running out and which Sen is still missing.
 /// <para>
 /// The level 100 opener has its own Meikyo timings. Both regular priority lists
-/// weave it between combos as charges return.
+/// weave it between combos in each minute's burst.
 /// </para>
 /// </summary>
 public sealed class SamuraiRotation : JobRotationBase
@@ -35,9 +35,10 @@ public sealed class SamuraiRotation : JobRotationBase
     public override StatusRef? PositionalRescueStatus => A.TrueNorthBuff;
 
     public override ActionRef? BurstAction => A.Ikishoten;
+    public override ActionRef? MinuteBurstAction => A.MeikyoShisui;
 
     public override string DescribeGauge(CombatSnapshot s) =>
-        $"sen={s.Gauges.Samurai.SenCount} kenki={s.Gauges.Samurai.Kenki} " +
+        $"pull={s.CombatDuration:0.0}s sen={s.Gauges.Samurai.SenCount} kenki={s.Gauges.Samurai.Kenki} " +
         $"combo={s.LastComboAction}:{s.ComboTimeRemaining:0.0}s target={s.HasTarget}/{s.TargetIsHostile}";
 
     public override string? DescribeReadiness(CombatSnapshot s, IActionState actions) =>
@@ -103,12 +104,12 @@ public sealed class SamuraiRotation : JobRotationBase
             .When(c => !c.Downtime && c.Sam.Kenki <= 50)
             .Because("burst window");
 
+        // Kenki spenders can weave mid-combo. Meikyo would have to wait for another finisher.
+        AddMeikyo(p);
+
         p.OGcd(A.Zanshin)
             .When(c => c.Buff(A.ZanshinReady) && c.Sam.Kenki >= 50)
             .Because("Zanshin Ready");
-
-        // Senei can weave mid-combo. Meikyo would have to wait for another finisher.
-        AddMeikyo(p);
 
         // Held until Ikishoten has been spent, so the two do not compete for the same Kenki.
         p.OGcd(c => c.Has(A.HissatsuSenei) ? A.HissatsuSenei : A.HissatsuGuren)
@@ -131,9 +132,8 @@ public sealed class SamuraiRotation : JobRotationBase
         p.Gcd(A.KaeshiSetsugekka).When(c => c.Buff(A.KaeshiSetsugekkaBuff));
         p.Gcd(A.KaeshiNamikiri);
 
-        // Only worth spending once both damage buffs are actually up.
         p.Gcd(A.OgiNamikiri)
-            .When(c => c.Buff(A.OgiNamikiriReady) && HasBothBuffs(c) && !c.Moving)
+            .When(UseOgi)
             .Because("Ogi Namikiri Ready");
 
         // Three Sen. Tendo upgrades it and is worth more, so it is checked first.
@@ -200,10 +200,10 @@ public sealed class SamuraiRotation : JobRotationBase
 
         p.OGcd(A.Ikishoten).When(c => (!c.Downtime || c.InCombat && c.Snapshot.EnemiesInAoeRange > 0) && c.Sam.Kenki <= 50).Because("burst window");
 
+        AddMeikyo(p);
+
         p.OGcd(A.Zanshin)
             .When(c => c.Buff(A.ZanshinReady) && c.Sam.Kenki >= 50);
-
-        AddMeikyo(p);
 
         p.OGcd(A.HissatsuGuren)
             .When(c => (!c.Downtime || c.InCombat && c.Snapshot.EnemiesInAoeRange > 0) && c.Sam.Kenki >= 25)
@@ -217,7 +217,7 @@ public sealed class SamuraiRotation : JobRotationBase
         p.Gcd(A.TendoKaeshiSetsugekka).When(c => c.Buff(A.TendoKaeshiSetsugekkaBuff));
         p.Gcd(A.KaeshiSetsugekka).When(c => c.Buff(A.KaeshiSetsugekkaBuff));
         p.Gcd(A.KaeshiNamikiri);
-        p.Gcd(A.OgiNamikiri).When(c => c.Buff(A.OgiNamikiriReady) && HasBothBuffs(c) && !c.Moving);
+        p.Gcd(A.OgiNamikiri).When(UseOgi);
         p.Gcd(A.TendoKaeshiGoken).When(c => c.Buff(A.TendoKaeshiGokenBuff));
         p.Gcd(A.KaeshiGoken).When(c => c.Buff(A.KaeshiGokenBuff));
 
@@ -243,15 +243,41 @@ public sealed class SamuraiRotation : JobRotationBase
 
     private static void AddMeikyo(RotationPlan plan) =>
         plan.OGcd(A.MeikyoShisui)
-            .When(c => !c.Buff(A.MeikyoShisuiBuff) && !c.Buff(A.Tendo))
-            // A running combo timer alone doesn't tell us whether a follow-up is owed.
-            // Only protect links that lead to another hit on the current button.
-            .When(c => c.Mode == RotationMode.Aoe
-                ? c.InCombat && c.Snapshot.EnemiesInAoeRange > 0
-                    && !c.ComboIs(A.Fuga) && !c.ComboIs(A.Fuko)
-                : !c.Downtime && c.InRange
-                    && !OnTheStarter(c) && !c.ComboIs(A.Jinpu) && !c.ComboIs(A.Shifu))
-            .Because("build Sen with direct finishers");
+            .When(c => MeikyoDue(c) && !ComboInProgress(c))
+            .Because("build Sen during the minute burst");
+
+    // Only protect links that lead to another hit on the current button.
+    private static bool ComboInProgress(RotationContext c) => c.Mode == RotationMode.Aoe
+        ? c.ComboIs(A.Fuga) || c.ComboIs(A.Fuko)
+        : OnTheStarter(c) || c.ComboIs(A.Jinpu) || c.ComboIs(A.Shifu);
+
+    private static bool UseOgi(RotationContext c)
+    {
+        if (!c.Buff(A.OgiNamikiriReady) || !HasBothBuffs(c) || c.Moving)
+            return false;
+
+        // Ogi and Kaeshi occupy two hits. Finish the combo that opens a Meikyo
+        // weave first, unless Ogi is running out or we can't use the finishers.
+        return c.BuffTime(A.OgiNamikiriReady) < 3 * c.GcdTotal
+            || !ComboInProgress(c) || !MeikyoDue(c) || !c.Ready(A.MeikyoShisui);
+    }
+
+    private static bool MeikyoDue(RotationContext c)
+    {
+        // A charge refills in 55s, potentially starting before the pull. Always count
+        // minutes from combat start so neither an early refill nor a missed weave
+        // shifts the next burst. Save the charge if the whole window was lost.
+        const float interval = 60f;
+        const float window = 20f;
+        var start = MathF.Floor(c.CombatDuration / interval) * interval;
+        // Only use a real charge. At levels 50–75 a late cast can leave the sole
+        // charge recharging when the next minute begins. Keep trying inside the window.
+        return c.InCombat && c.MaxWeaves > 0 && c.CombatDuration - start < window
+            && (c.LastMinuteBurstAt is null || c.LastMinuteBurstAt < start)
+            && c.Charges(A.MeikyoShisui) > 0
+            && !c.Buff(A.MeikyoShisuiBuff) && !c.Buff(A.Tendo)
+            && (c.Mode == RotationMode.Aoe ? c.Snapshot.EnemiesInAoeRange > 0 : !c.Downtime && c.InRange);
+    }
 
     /// <summary>
     /// The first step of the combo, in the form the player has. Hakaze becomes Gyofu at

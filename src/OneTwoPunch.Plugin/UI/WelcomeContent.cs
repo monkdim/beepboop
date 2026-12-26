@@ -47,8 +47,8 @@ public static class WelcomeContent
         ImGui.SetCursorScreenPos(new Vector2(origin.X, header.Y + 112 * scale));
         ImGui.TextColored(Muted, "A few little upgrades, made for your hands.");
         ImGui.Dummy(new Vector2(0, 5 * scale));
-        Card("01", "One hit, one stamp", "Both Samurai buttons use Meikyo Shisui between combos as it recharges. You can go straight to your finishers again.", Mint, width, scale);
-        Card("02", "No target? Keep slashing", "Samurai AoE now aims targeted damage at a nearby eligible enemy when none is selected. Your selected enemy keeps priority.", Peach, width, scale);
+        Card("01", "Right on the minute", "Both Samurai buttons save Meikyo Shisui for each minute's burst. A late weave won't move your next burst.", Mint, width, scale);
+        Card("02", "One charge or two?", "Meikyo has one charge at levels 50–75 and two from level 76. Both buttons share the same timing, even when you switch.", Peach, width, scale);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
         ImGui.TextColored(Muted, "Changing the opener or globals-only mode mid-fight leaves the normal rotation in charge until your next pull.");
         ImGui.PopTextWrapPos();

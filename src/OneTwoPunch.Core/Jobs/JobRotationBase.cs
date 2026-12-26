@@ -44,6 +44,8 @@ public abstract class JobRotationBase : IJobRotation
 
     public virtual ActionRef? BurstAction => null;
 
+    public virtual ActionRef? MinuteBurstAction => null;
+
     public virtual Opener? Opener => null;
 
     /// <summary>
