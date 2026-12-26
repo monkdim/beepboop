@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.103.0
+
+- Both Samurai buttons can weave Meikyo Shisui after a completed combo even while the combo timer is counting down. Meikyo gets the opening before Senei or Guren, which can also weave during a combo.
+- Finish any combo already underway and keep any remaining Meikyo stacks or unspent Tendo. Single target favors missing Gekko and Kasha stamps during Meikyo. AoE still works without a selected target in a pack.
+- Samurai recordings now show combo timing, Sen, Kenki and the game's Meikyo readiness and charge count.
+
 ## 1.0.102.0
 
 - Samurai's AoE button now uses a nearby eligible enemy for its targeted damage attacks when no valid enemy is selected, including Guren, Shoha, Zanshin and Namikiri/Iaijutsu follow-ups. Each attack is checked against the actual recipient and rechecked at the press.

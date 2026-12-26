@@ -26,11 +26,11 @@ public sealed class SamuraiLevelTests
         var session=new RotationSession(JobRegistry.Create(34)!,new RotationSettings {UseOpener=false,SuggestionHoldSeconds=0});
         var snapshot=new SnapshotBuilder().Job(34).Level(50).Buff(A.Fugetsu.Id,40).Buff(A.Fuka.Id,40).Buff(A.MeikyoShisuiBuff.Id).Debuff(A.HiganbanaBuff.Id,50).Build();
         var actions=new FakeActionState();
-        Assert.Equal(A.Yukikaze.Id,session.Resolve(RotationMode.SingleTarget,snapshot,actions).Action.Id);
-        snapshot.Gauges.Samurai.HasSetsu=true;
+        Assert.Equal(A.Gekko.Id,session.Resolve(RotationMode.SingleTarget,snapshot,actions).Action.Id);
+        snapshot.Gauges.Samurai.HasGetsu=true;
         Assert.Equal(A.Kasha.Id,session.Resolve(RotationMode.SingleTarget,snapshot,actions).Action.Id);
         snapshot.Gauges.Samurai.HasKa=true;
-        Assert.Equal(A.Gekko.Id,session.Resolve(RotationMode.SingleTarget,snapshot,actions).Action.Id);
+        Assert.Equal(A.Yukikaze.Id,session.Resolve(RotationMode.SingleTarget,snapshot,actions).Action.Id);
     }
     [Fact]
     public void AoeComboUsesOnlyLearnedActionsAtEveryLevel()

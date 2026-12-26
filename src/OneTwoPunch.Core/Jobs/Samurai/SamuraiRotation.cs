@@ -9,9 +9,8 @@ namespace OneTwoPunch.Core.Jobs.Samurai;
 /// an Iaijutsu. The branch choice is the whole job, and it is driven by which of the two
 /// self-buffs is running out and which Sen is still missing.
 /// <para>
-/// No scripted opener. Samurai's opening varies by GCD tier and a wrong script overrides
-/// the priority list, which is worse than not having one - the list below opens correctly
-/// on its own.
+/// The level 100 opener has its own Meikyo timings. Both regular priority lists
+/// weave it between combos as charges return.
 /// </para>
 /// </summary>
 public sealed class SamuraiRotation : JobRotationBase
@@ -36,6 +35,13 @@ public sealed class SamuraiRotation : JobRotationBase
     public override StatusRef? PositionalRescueStatus => A.TrueNorthBuff;
 
     public override ActionRef? BurstAction => A.Ikishoten;
+
+    public override string DescribeGauge(CombatSnapshot s) =>
+        $"sen={s.Gauges.Samurai.SenCount} kenki={s.Gauges.Samurai.Kenki} " +
+        $"combo={s.LastComboAction}:{s.ComboTimeRemaining:0.0}s target={s.HasTarget}/{s.TargetIsHostile}";
+
+    public override string? DescribeReadiness(CombatSnapshot s, IActionState actions) =>
+        s.Level >= A.MeikyoShisui.Level ? Probe(actions, A.MeikyoShisui) : null;
 
     /// <summary>
     /// The Balance's "Standard Opener" for Samurai level 100, Dawntrail patch 7.05. Meikyo
@@ -101,6 +107,9 @@ public sealed class SamuraiRotation : JobRotationBase
             .When(c => c.Buff(A.ZanshinReady) && c.Sam.Kenki >= 50)
             .Because("Zanshin Ready");
 
+        // Senei can weave mid-combo. Meikyo would have to wait for another finisher.
+        AddMeikyo(p);
+
         // Held until Ikishoten has been spent, so the two do not compete for the same Kenki.
         p.OGcd(c => c.Has(A.HissatsuSenei) ? A.HissatsuSenei : A.HissatsuGuren)
             .When(c => !c.Downtime && c.Sam.Kenki >= 25 && !c.Ready(A.Ikishoten))
@@ -109,12 +118,6 @@ public sealed class SamuraiRotation : JobRotationBase
         p.OGcd(A.Shoha)
             .When(c => c.Sam.Meditation >= 3)
             .Because("Meditation is full");
-
-        // Meikyo's real job is getting the two self-buffs back up: it hands out combo
-        // finishers for free, which is how a dropped Fugetsu gets fixed without losing GCDs.
-        p.OGcd(A.MeikyoShisui)
-            .When(c => !c.Downtime && !c.Buff(A.MeikyoShisuiBuff) && c.ComboBroken)
-            .Because("restore Fugetsu and Fuka");
 
         // Kenki caps at 100 and Senei wants 25 held back for it.
         p.OGcd(A.HissatsuShinten)
@@ -151,11 +154,11 @@ public sealed class SamuraiRotation : JobRotationBase
 
         // Combo finishers.
         p.Gcd(A.Gekko)
-            .When(c => c.ComboIs(A.Jinpu) || (c.Buff(A.MeikyoShisuiBuff) && ChooseBranch(c) == Branch.Moon))
+            .When(c => c.Buff(A.MeikyoShisuiBuff) ? ChooseBranch(c) == Branch.Moon : c.ComboIs(A.Jinpu))
             .Needs(PositionalHint.Rear);
 
         p.Gcd(A.Kasha)
-            .When(c => c.ComboIs(A.Shifu) || (c.Buff(A.MeikyoShisuiBuff) && ChooseBranch(c) == Branch.Flower))
+            .When(c => c.Buff(A.MeikyoShisuiBuff) ? ChooseBranch(c) == Branch.Flower : c.ComboIs(A.Shifu))
             .Needs(PositionalHint.Flank);
 
         p.Gcd(A.Yukikaze)
@@ -200,12 +203,11 @@ public sealed class SamuraiRotation : JobRotationBase
         p.OGcd(A.Zanshin)
             .When(c => c.Buff(A.ZanshinReady) && c.Sam.Kenki >= 50);
 
+        AddMeikyo(p);
+
         p.OGcd(A.HissatsuGuren)
             .When(c => (!c.Downtime || c.InCombat && c.Snapshot.EnemiesInAoeRange > 0) && c.Sam.Kenki >= 25)
             .Because("Kenki spend");
-
-        p.OGcd(A.MeikyoShisui)
-            .When(c => (!c.Downtime || c.InCombat && c.Snapshot.EnemiesInAoeRange > 0) && !c.Buff(A.MeikyoShisuiBuff) && c.ComboBroken);
 
         p.OGcd(c => c.Has(A.HissatsuKyuten) ? A.HissatsuKyuten : A.HissatsuShinten)
             .When(c => c.Sam.Kenki >= 50)
@@ -227,7 +229,7 @@ public sealed class SamuraiRotation : JobRotationBase
         // Mangetsu and Oka refresh the same two buffs as the single-target branches.
         p.Gcd(A.Mangetsu)
             .When(c => (c.ComboIs(A.Fuko) || c.ComboIs(A.Fuga) || c.Buff(A.MeikyoShisuiBuff))
-                       && (NeedsFugetsu(c) || !c.Sam.HasGetsu));
+                       && (!c.Sam.HasGetsu || !c.Buff(A.MeikyoShisuiBuff) && NeedsFugetsu(c)));
 
         p.Gcd(A.Oka).When(c => c.ComboIs(A.Fuko) || c.ComboIs(A.Fuga) || c.Buff(A.MeikyoShisuiBuff));
 
@@ -238,6 +240,18 @@ public sealed class SamuraiRotation : JobRotationBase
         p.Gcd(A.Shifu).When(c => !c.Has(A.Fuga) && OnTheStarter(c) && ChooseBranch(c) == Branch.Flower);
         p.Gcd(c => c.Has(A.Fuko) ? A.Fuko : c.Has(A.Fuga) ? A.Fuga : Starter(c));
     }
+
+    private static void AddMeikyo(RotationPlan plan) =>
+        plan.OGcd(A.MeikyoShisui)
+            .When(c => !c.Buff(A.MeikyoShisuiBuff) && !c.Buff(A.Tendo))
+            // A running combo timer alone doesn't tell us whether a follow-up is owed.
+            // Only protect links that lead to another hit on the current button.
+            .When(c => c.Mode == RotationMode.Aoe
+                ? c.InCombat && c.Snapshot.EnemiesInAoeRange > 0
+                    && !c.ComboIs(A.Fuga) && !c.ComboIs(A.Fuko)
+                : !c.Downtime && c.InRange
+                    && !OnTheStarter(c) && !c.ComboIs(A.Jinpu) && !c.ComboIs(A.Shifu))
+            .Because("build Sen with direct finishers");
 
     /// <summary>
     /// The first step of the combo, in the form the player has. Hakaze becomes Gyofu at
@@ -279,6 +293,17 @@ public sealed class SamuraiRotation : JobRotationBase
     /// </summary>
     private static Branch ChooseBranch(RotationContext c)
     {
+        // Each free Gekko or Kasha saves two attacks. Yukikaze saves only one.
+        // Higanbana can spend a Sen between stacks, so recheck the gauge every time.
+        if (c.Buff(A.MeikyoShisuiBuff))
+        {
+            if (!c.Sam.HasGetsu && (c.Sam.HasKa || c.BuffTime(A.Fugetsu) <= c.BuffTime(A.Fuka)))
+                return Branch.Moon;
+            if (!c.Sam.HasKa)
+                return Branch.Flower;
+            return Branch.Ice;
+        }
+
         if (NeedsFugetsu(c))
             return Branch.Moon;
 
