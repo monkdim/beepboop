@@ -17,6 +17,9 @@ public interface IActionState
 
     int MaxCharges(uint actionId);
 
+    /// <summary>Time until every charge is back, including a partial recharge while usable.</summary>
+    float TimeToFullCharges(uint actionId) => float.PositiveInfinity;
+
     /// <summary>
     /// True when the game itself would accept the action right now: in range, facing,
     /// resources available, target valid. Mirrors <c>GetActionStatus() == 0</c>.

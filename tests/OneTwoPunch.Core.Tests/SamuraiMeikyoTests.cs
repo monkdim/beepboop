@@ -75,8 +75,16 @@ public sealed class SamuraiMeikyoTests
             session.NotifyActionUsed(A.MeikyoShisui.Id);
             var active = Pull().At(time + 0.7).Gcd(0.9f).Buff(A.MeikyoShisuiBuff.Id, 19, 3)
                 .Gauge(s => { s.CombatDuration = time + 0.7f; s.Gauges.Samurai.Kenki = 50; }).Build();
+            if (time == 120)
+            {
+                Assert.NotEqual(spend.Id, session.Resolve(mode, active, actions).Action.Id);
+                session.NotifyActionUsed(finisher.Id);
+                active.Now = active.CombatDuration = 125;
+            }
             Assert.Equal(spend.Id, session.Resolve(mode, active, actions).Action.Id);
             session.NotifyActionUsed(spend.Id);
+            actions.OnCooldown(spend.Id, 60);
+            active.Gauges.Samurai.Kenki = 0;
             Assert.Equal(ActionKind.Gcd, session.Resolve(mode, active, actions).Kind);
         }
     }
@@ -191,6 +199,36 @@ public sealed class SamuraiMeikyoTests
         else
             session.Resolve(RotationMode.SingleTarget, Pull().OutOfCombat().Build(), actions);
         Assert.Equal(A.MeikyoShisui.Id, session.Resolve(RotationMode.SingleTarget, pull, actions).Action.Id);
+    }
+
+    [Fact]
+    public void SlowerLoopCanOnlySpendASpareIfTheNextMinuteIsCovered()
+    {
+        var session = Session();
+        var actions = Actions().WithCharges(A.MeikyoShisui.Id, 1, 2);
+        var primary = Pull().At(360).Gauge(s => s.CombatDuration = 360).Build();
+        Assert.Equal(A.MeikyoShisui.Id, session.Resolve(RotationMode.SingleTarget, primary, actions).Action.Id);
+        session.NotifyActionUsed(A.MeikyoShisui.Id);
+        session.NotifyActionUsed(A.Yukikaze.Id);
+        var pull = Pull().Combo(A.Yukikaze.Id).Gcd(1.5f, 2.14f).At(386).Gauge(s =>
+        {
+            s.CombatDuration = 386;
+            s.Gauges.Samurai.HasSetsu = true;
+        }).Build();
+        uint Next() => session.Resolve(RotationMode.SingleTarget, pull, actions).Action.Id;
+        Assert.NotEqual(A.MeikyoShisui.Id, Next()); // No recharge information.
+        actions.WithCharges(A.MeikyoShisui.Id, 1, 2, 53);
+        Assert.NotEqual(A.MeikyoShisui.Id, Next());
+        actions.WithCharges(A.MeikyoShisui.Id, 1, 1, 0);
+        Assert.NotEqual(A.MeikyoShisui.Id, Next());
+        actions.WithCharges(A.MeikyoShisui.Id, 1, 2, 40);
+        pull.GcdTotal = 2.08f;
+        Assert.NotEqual(A.MeikyoShisui.Id, Next());
+        pull.GcdTotal = 2.14f;
+        Assert.Equal(A.MeikyoShisui.Id, Next());
+        session.NotifyActionUsed(A.MeikyoShisui.Id);
+        session.NotifyActionUsed(A.Yukikaze.Id);
+        Assert.NotEqual(A.MeikyoShisui.Id, Next());
     }
 
     [Fact]

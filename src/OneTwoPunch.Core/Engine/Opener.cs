@@ -20,5 +20,11 @@ public sealed class Opener(string name, byte minimumLevel, params ActionRef[] st
     /// </summary>
     public int PotionBeforeStep { get; init; } = -1;
 
+    /// <summary>
+    /// One-off attacks that may move to a later safe weave, in priority order.
+    /// Other scripted weaves (such as setup for the next GCD) keep their slots.
+    /// </summary>
+    public IReadOnlyList<ActionRef> RecoverableWeaves { get; init; } = [];
+
     public IReadOnlyList<ActionRef> Steps { get; } = steps;
 }

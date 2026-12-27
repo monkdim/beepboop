@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.105.0
+
+- The level 100 Samurai opener retries Senei, Zanshin and Shoha if a cast leaves too little room to weave. Your weave limits and the next weaponskill still take priority.
+- Both Samurai buttons plan for party buffs five seconds into each two-minute cycle. They save Kenki for Senei or Guren and Zanshin, and time Tendo, Ogi and their follow-ups around that delay. This uses the pull timer, so late party buffs can still miss.
+- At level 100, the slower single-target rotation can spend a spare Meikyo after the main burst when the next minute is covered. Levels 50–75 still use one charge.
+
 ## 1.0.104.0
 
 - Samurai's single-target and AoE buttons now aim for one Meikyo Shisui during the first 20 seconds of each combat minute. They finish the current combo and wait for a safe weave. The scripted level 100 opener retains both uses.
