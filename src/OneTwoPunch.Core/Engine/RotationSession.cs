@@ -22,6 +22,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
     private float _lastGcdRemaining;
 
     private int _openerStep;
+    private readonly HashSet<uint> _missedOpenerWeaves = [];
     private bool _openerAborted;
 
     /// <summary>
@@ -258,6 +259,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         _weavesThisWindow = 0;
         _lastGcdRemaining = 0f;
         _openerStep = 0;
+        _missedOpenerWeaves.Clear();
         _openerAborted = false;
         OpenerOutcome = null;
         _openerDecline = null;
@@ -754,6 +756,10 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
                     || settled && !context.Casting
                         && context.Actions.RefusalCode(candidate.Id) == PrerequisiteMissing))
             {
+                // A brief native refusal can clear later in the same opener.
+                // A long recast means the attack was already spent.
+                if (opener.RecoverableWeaves.Contains(candidate) && context.Cd(candidate) <= context.GcdTotal)
+                    _missedOpenerWeaves.Add(candidate.Id);
                 _openerStep++;
                 continue;
             }
@@ -792,6 +798,28 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         // Meikyo Shisui, Reassemble, a prepull Harpe - and none of that is reachable if
         // weaving rules written for a live fight are applied to a standing start.
         var canWeave = context.CanWeave || !context.InCombat && WeaveBudget > 0;
+
+        if (context.InCombat && opener.RecoverableWeaves.Count > 0)
+        {
+            // Keep the chart's next GCD (especially a Kaeshi) when the cast
+            // left too little room. A preview alone cannot advance the chart.
+            if (!canWeave && opener.RecoverableWeaves.Contains(step)
+                && _openerStep + 1 < opener.Steps.Count
+                && opener.Steps[_openerStep + 1] is { Kind: ActionKind.Gcd } next
+                && context.Ready(next))
+                return next;
+
+            if (canWeave && _missedOpenerWeaves.Count > 0
+                && (step.Kind == ActionKind.Gcd || opener.RecoverableWeaves.Contains(step)))
+            {
+                foreach (var retry in opener.RecoverableWeaves)
+                {
+                    if (retry == step) break;
+                    if (_missedOpenerWeaves.Contains(retry.Id) && context.Ready(retry))
+                        return retry;
+                }
+            }
+        }
 
         // If the scripted action is not usable the world has diverged from the script -
         // a late pull, a sync, a missing level. Drop out rather than jam the button.
@@ -910,6 +938,8 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         if (opener is null || _openerAborted || _openerStep >= opener.Steps.Count)
             return;
 
+        _missedOpenerWeaves.Remove(actionId);
+
         // Weaves are not strictly ordered in practice: an opener chart draws two off-globals
         // in one window, and which goes first inside that window does not matter. Nor does
         // pressing the next global while an off-global step is still waiting for a slot.
@@ -920,6 +950,9 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         {
             if (opener.Steps[i].Id == actionId)
             {
+                for (var skipped = _openerStep; skipped < i; skipped++)
+                    if (opener.RecoverableWeaves.Contains(opener.Steps[skipped]))
+                        _missedOpenerWeaves.Add(opener.Steps[skipped].Id);
                 _openerStep = i + 1;
                 return;
             }
@@ -1044,6 +1077,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
             }
 
             _openerStep = 0;
+            _missedOpenerWeaves.Clear();
             _openerAborted = false;
             OpenerOutcome = null;
             _openerDecline = null;

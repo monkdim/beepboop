@@ -71,6 +71,7 @@ public sealed class SamuraiRotation : JobRotationBase
     {
         // First weave window of the fight, on Gekko.
         PotionBeforeStep = 3,
+        RecoverableWeaves = [A.HissatsuSenei, A.Zanshin, A.Shoha],
     };
 
     public override Opener? Opener => Sequence;
@@ -106,23 +107,19 @@ public sealed class SamuraiRotation : JobRotationBase
 
         // Kenki spenders can weave mid-combo. Meikyo would have to wait for another finisher.
         AddMeikyo(p);
+        p.OGcd(A.MeikyoShisui)
+            .When(UseSpareMeikyo)
+            .Because("catch up after the two-minute burst");
 
-        p.OGcd(A.Zanshin)
-            .When(c => c.Buff(A.ZanshinReady) && c.Sam.Kenki >= 50)
-            .Because("Zanshin Ready");
-
-        // Held until Ikishoten has been spent, so the two do not compete for the same Kenki.
-        p.OGcd(c => c.Has(A.HissatsuSenei) ? A.HissatsuSenei : A.HissatsuGuren)
-            .When(c => !c.Downtime && c.Sam.Kenki >= 25 && !c.Ready(A.Ikishoten))
-            .Because("biggest Kenki spend");
+        AddKenkiBurst(p);
 
         p.OGcd(A.Shoha)
-            .When(c => c.Sam.Meditation >= 3)
+            .When(c => c.Sam.Meditation >= 3 && !SaveWeave(c))
             .Because("Meditation is full");
 
         // Kenki caps at 100 and Senei wants 25 held back for it.
         p.OGcd(A.HissatsuShinten)
-            .When(c => c.Sam.Kenki >= 50 || (c.Sam.Kenki >= 25 && !c.ReadyIn(A.HissatsuSenei, 20f)))
+            .When(CanSpendKenki)
             .Because("spend Kenki before it caps");
 
         // ---- GCDs --------------------------------------------------------
@@ -147,7 +144,7 @@ public sealed class SamuraiRotation : JobRotationBase
         // One Sen only goes into the dot, and only when the dot actually needs it.
         p.Gcd(A.Higanbana)
             .When(c => c.Sam.SenCount == 1
-                       && c.DotExpiring(A.HiganbanaBuff, 5f)
+                       && c.DotExpiring(A.HiganbanaBuff, HiganbanaRefresh(c))
                        && HasBothBuffs(c)
                        && !c.Downtime)
             .Because("refresh Higanbana");
@@ -202,24 +199,19 @@ public sealed class SamuraiRotation : JobRotationBase
 
         AddMeikyo(p);
 
-        p.OGcd(A.Zanshin)
-            .When(c => c.Buff(A.ZanshinReady) && c.Sam.Kenki >= 50);
-
-        p.OGcd(A.HissatsuGuren)
-            .When(c => (!c.Downtime || c.InCombat && c.Snapshot.EnemiesInAoeRange > 0) && c.Sam.Kenki >= 25)
-            .Because("Kenki spend");
+        AddKenkiBurst(p);
 
         p.OGcd(c => c.Has(A.HissatsuKyuten) ? A.HissatsuKyuten : A.HissatsuShinten)
-            .When(c => c.Sam.Kenki >= 50)
+            .When(CanSpendKenki)
             .Because("spend Kenki before it caps");
 
-        p.OGcd(A.Shoha).When(c => c.Sam.Meditation >= 3);
+        p.OGcd(A.Shoha).When(c => c.Sam.Meditation >= 3 && !SaveWeave(c));
         p.Gcd(A.TendoKaeshiSetsugekka).When(c => c.Buff(A.TendoKaeshiSetsugekkaBuff));
         p.Gcd(A.KaeshiSetsugekka).When(c => c.Buff(A.KaeshiSetsugekkaBuff));
         p.Gcd(A.KaeshiNamikiri);
-        p.Gcd(A.OgiNamikiri).When(UseOgi);
         p.Gcd(A.TendoKaeshiGoken).When(c => c.Buff(A.TendoKaeshiGokenBuff));
         p.Gcd(A.KaeshiGoken).When(c => c.Buff(A.KaeshiGokenBuff));
+        p.Gcd(A.OgiNamikiri).When(UseOgi);
 
         p.Gcd(A.TendoSetsugekka).When(c => c.Sam.SenCount == 3 && c.Buff(A.Tendo));
         p.Gcd(A.MidareSetsugekka).When(c => c.Sam.SenCount == 3);
@@ -241,6 +233,58 @@ public sealed class SamuraiRotation : JobRotationBase
         p.Gcd(c => c.Has(A.Fuko) ? A.Fuko : c.Has(A.Fuga) ? A.Fuga : Starter(c));
     }
 
+    // Party buffs typically go up a few seconds after the pull. Keep setup
+    // available immediately and anchor the damage to the same offset every 120s.
+    private const float BuffDelay = 5f;
+    private const float BuffEnd = BuffDelay + 20f;
+    private static float UntilBuffs(RotationContext c) =>
+        c.InCombat ? Math.Max(0, BuffDelay - c.CombatDuration % 120f) : 0;
+
+    private static ActionRef KenkiBurst(RotationContext c) =>
+        c.Mode == RotationMode.SingleTarget && c.Has(A.HissatsuSenei) ? A.HissatsuSenei : A.HissatsuGuren;
+
+    private static void AddKenkiBurst(RotationPlan plan)
+    {
+        // Senei/Guren starts the next recast. Zanshin can use a later slot
+        // and must leave 25 Kenki if that recast is about to finish.
+        plan.OGcd(KenkiBurst)
+            .When(c => (!c.Downtime || c.Mode == RotationMode.Aoe && c.InCombat && c.Snapshot.EnemiesInAoeRange > 0)
+                       && c.Sam.Kenki >= 25 && UntilBuffs(c) <= 0)
+            .Because("burst Kenki spend");
+        plan.OGcd(A.Zanshin)
+            .When(c => c.Buff(A.ZanshinReady) && c.Sam.Kenki >= 50
+                       && (c.BuffTime(A.ZanshinReady) < UntilBuffs(c) + c.GcdTotal
+                           || UntilBuffs(c) <= 0 && !SaveWeave(c)
+                              && (c.Sam.Kenki >= 75 || !c.ReadyIn(KenkiBurst(c), 2 * c.GcdTotal))))
+            .Because("Zanshin Ready");
+    }
+
+    private static bool CanSpendKenki(RotationContext c)
+    {
+        var reserve = c.Buff(A.ZanshinReady) ? 50 : 0;
+        if (c.ReadyIn(KenkiBurst(c), 20f) || c.Mode == RotationMode.Aoe || c.ReadyIn(A.Ikishoten, 12f))
+            reserve += 25;
+        return c.Sam.Kenki >= 25 + reserve && !SaveWeave(c);
+    }
+
+    // Spending the next Meikyo stack can lock out a one-Sen refresh until
+    // the next Iaijutsu, its follow-up and another combo have finished.
+    private static float HiganbanaRefresh(RotationContext c) =>
+        c.Has(A.TendoSetsugekka) && c.Buff(A.MeikyoShisuiBuff) && c.CombatDuration % 60f is >= BuffDelay and < 20
+            ? 4 * c.GcdTotal + 0.5f : 5f;
+
+    // If a recast ends partway through the last usable slot, don't spend
+    // that slot on filler. Never wait past the safe weave cut-off.
+    private static bool SaveWeave(RotationContext c)
+    {
+        var spend = KenkiBurst(c);
+        if (!c.LastWeaveSlot || !c.Has(spend) || c.Sam.Kenki < 25)
+            return false;
+        var wait = Math.Max(c.Cd(spend), UntilBuffs(c));
+        return wait > 0 && Math.Max(wait, c.Snapshot.AnimationLock) + c.Settings.AssumedAnimationLock
+            + c.Settings.WeaveSafetyMargin <= c.GcdRemaining;
+    }
+
     private static void AddMeikyo(RotationPlan plan) =>
         plan.OGcd(A.MeikyoShisui)
             .When(c => MeikyoDue(c) && !ComboInProgress(c))
@@ -256,10 +300,39 @@ public sealed class SamuraiRotation : JobRotationBase
         if (!c.Buff(A.OgiNamikiriReady) || !HasBothBuffs(c) || c.Moving)
             return false;
 
+        // Make room for a one-Sen refresh before committing to two globals.
+        // Leave room for Ogi, its follow-up and a spare global.
+        if (c.Mode == RotationMode.SingleTarget && c.Has(A.TendoSetsugekka)
+            && c.DotExpiring(A.HiganbanaBuff, 5 * c.GcdTotal)
+            && c.CombatDuration % 120f + 3 * c.GcdTotal < BuffEnd
+            && c.BuffTime(A.OgiNamikiriReady) > 4 * c.GcdTotal)
+            return false;
+        if (UntilBuffs(c) > c.GcdRemaining && c.BuffTime(A.OgiNamikiriReady) > UntilBuffs(c) + c.GcdTotal)
+            return false;
+
         // Ogi and Kaeshi occupy two hits. Finish the combo that opens a Meikyo
         // weave first, unless Ogi is running out or we can't use the finishers.
         return c.BuffTime(A.OgiNamikiriReady) < 3 * c.GcdTotal
             || !ComboInProgress(c) || !MeikyoDue(c) || !c.Ready(A.MeikyoShisui);
+    }
+
+    // The 28-GCD minute falls behind the 29-GCD loop. After the main burst,
+    // a spare Meikyo on the ice stamp can recover those globals. When there
+    // is only one charge in hand, check the actual timer for the next charge.
+    private static bool UseSpareMeikyo(RotationContext c)
+    {
+        var phase = c.CombatDuration % 120f;
+        if (!c.InCombat || c.Downtime || !c.InRange || !c.Has(A.TendoSetsugekka)
+            || c.GcdTotal <= 0 || MathF.Round(60f / c.GcdTotal) != 28
+            || c.CombatDuration < 360f || phase is < 18f or >= 32f
+            || c.LastMinuteBurstAt is not { } used || used < c.CombatDuration - phase || used % 120f >= 10f
+            || c.MaxCharges(A.MeikyoShisui) < 2 || c.Charges(A.MeikyoShisui) < 1
+            || c.Buff(A.MeikyoShisuiBuff) || c.Buff(A.Tendo) || ComboInProgress(c)
+            || c.Sam.SenCount != 1 || !c.Sam.HasSetsu || c.DotExpiring(A.HiganbanaBuff, 10))
+            return false;
+
+        return c.Charges(A.MeikyoShisui) == 2
+            || phase + c.Actions.TimeToFullCharges(A.MeikyoShisui.Id) <= 60f + 3 * c.GcdTotal;
     }
 
     private static bool MeikyoDue(RotationContext c)
@@ -270,6 +343,11 @@ public sealed class SamuraiRotation : JobRotationBase
         const float interval = 60f;
         const float window = 20f;
         var start = MathF.Floor(c.CombatDuration / interval) * interval;
+        // Each missing Sen takes at least one more global. When the gauge
+        // is already full, don't turn a pre-buff Midare into an early Tendo.
+        var missing = Math.Max(0, (c.Mode == RotationMode.Aoe ? 2 : 3) - c.Sam.SenCount);
+        if (c.Has(A.TendoSetsugekka) && c.GcdRemaining + missing * c.GcdTotal < UntilBuffs(c))
+            return false;
         // Only use a real charge. At levels 50–75 a late cast can leave the sole
         // charge recharging when the next minute begins. Keep trying inside the window.
         return c.InCombat && c.MaxWeaves > 0 && c.CombatDuration - start < window

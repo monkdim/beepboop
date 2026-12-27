@@ -11,6 +11,7 @@ public sealed class FakeActionState : IActionState
     private readonly Dictionary<uint, float> _cooldowns = [];
     private readonly Dictionary<uint, int> _charges = [];
     private readonly Dictionary<uint, int> _maxCharges = [];
+    private readonly Dictionary<uint, float> _fullRecharge = [];
     private readonly HashSet<uint> _locked = [];
     private readonly HashSet<uint> _unusable = [];
     private readonly HashSet<uint> _rolling = [];
@@ -24,10 +25,11 @@ public sealed class FakeActionState : IActionState
         return this;
     }
 
-    public FakeActionState WithCharges(uint actionId, int available, int max)
+    public FakeActionState WithCharges(uint actionId, int available, int max, float fullRecharge = float.PositiveInfinity)
     {
         _charges[actionId] = available;
         _maxCharges[actionId] = max;
+        _fullRecharge[actionId] = fullRecharge;
         _cooldowns[actionId] = available > 0 ? 0f : 30f;
         return this;
     }
@@ -74,6 +76,9 @@ public sealed class FakeActionState : IActionState
 
     public int MaxCharges(uint actionId) =>
         _maxCharges.TryGetValue(actionId, out var max) ? max : 1;
+
+    public float TimeToFullCharges(uint actionId) =>
+        _fullRecharge.GetValueOrDefault(actionId, float.PositiveInfinity);
 
     /// <summary>
     /// Refused this instant but acceptable by the next global - which is what a global that is

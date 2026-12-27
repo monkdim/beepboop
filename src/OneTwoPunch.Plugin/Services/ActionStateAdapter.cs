@@ -41,7 +41,8 @@ public sealed unsafe class ActionStateAdapter : IActionState
         bool Usable,
         bool UsableIgnoringRecast,
         int Refusal,
-        int RefusalIgnoringRecast);
+        int RefusalIgnoringRecast,
+        float TimeToFullCharges = float.PositiveInfinity);
 
     /// <summary>
     /// How to ask the game what an action currently resolves to. Set by the plugin to
@@ -92,6 +93,8 @@ public sealed unsafe class ActionStateAdapter : IActionState
     public int ChargesAvailable(uint actionId) => Lookup(actionId).Charges;
 
     public int MaxCharges(uint actionId) => Lookup(actionId).MaxCharges;
+
+    public float TimeToFullCharges(uint actionId) => Lookup(actionId).TimeToFullCharges;
 
     public Func<bool>? CardTargetingAvailable { get; set; }
     public Func<bool>? GroundPlacementAvailable { get; set; }
@@ -306,7 +309,8 @@ public sealed unsafe class ActionStateAdapter : IActionState
 
         return new Entry(
             unlocked, remaining, charges, maxCharges, usable, statusIgnoringRecast == 0,
-            (int)status, (int)statusIgnoringRecast);
+            (int)status, (int)statusIgnoringRecast,
+            charges == maxCharges ? 0f : Math.Max(0f, recast - elapsed));
     }
 
     /// <summary>

@@ -25,6 +25,7 @@ public sealed class SamuraiAoeTargetTests
         if(buff!=0)builder.Buff(buff);
         var snapshot=builder.Build();
         var actions=new FakeActionState().OnCooldown(A.Ikishoten.Id,90).OnCooldown(A.MeikyoShisui.Id,30).Unusable(A.KaeshiNamikiri.Id);
+        if (expected == A.Zanshin.Id) actions.OnCooldown(A.HissatsuGuren.Id, 45);
         Assert.Equal(expected,session.Resolve(RotationMode.Aoe,snapshot,actions).Action.Id);
         Assert.NotEqual(expected,session.Resolve(RotationMode.SingleTarget,snapshot,actions).Action.Id);
         actions.Unusable(expected);

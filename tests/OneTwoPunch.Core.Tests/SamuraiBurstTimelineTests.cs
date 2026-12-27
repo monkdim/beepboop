@@ -9,12 +9,40 @@ namespace OneTwoPunch.Core.Tests;
 
 /// <summary>
 /// Run the actual buttons against a simulated dummy. Model the cooldowns, gauge and
-/// combo transitions that affect Meikyo, not damage, movement or network latency.
+/// combo transitions that affect burst timing, not damage, movement or network latency.
 /// Each observation below is an action chosen by the engine, including the opener.
 /// </summary>
 public sealed class SamuraiBurstTimelineTests(ITestOutputHelper output)
 {
     private const int Minutes = 15;
+
+    [Fact]
+    public void AShortNativeRefusalRetriesSeneiWithoutDisplacingMeikyoOrRepeatingIt()
+    {
+        var session = new RotationSession(JobRegistry.Create(34)!, new RotationSettings
+        {
+            UseOpener = true, WeaveStyle = WeaveStyle.Single, SuggestionHoldSeconds = 0,
+        });
+        foreach (var action in session.Job.Opener!.Steps.TakeWhile(a => a != A.HissatsuSenei))
+            session.NotifyActionUsed(action.Id);
+        var actions = new FakeActionState().Refused(A.HissatsuSenei.Id, 582);
+        var pull = new SnapshotBuilder().Job(34).Level(100).Gcd(1f, 2.14f)
+            .Gauge(s => { s.CombatDuration = 7; s.Gauges.Samurai.Kenki = 85; }).Build();
+        ActionRef Next() => session.Resolve(RotationMode.SingleTarget, pull, actions).Action;
+        Assert.Equal(A.TendoKaeshiSetsugekka, Next());
+        session.NotifyActionUsed(A.TendoKaeshiSetsugekka.Id);
+        actions.Usable(A.HissatsuSenei.Id);
+        Assert.Equal(A.MeikyoShisui, Next());
+        session.NotifyActionUsed(A.MeikyoShisui.Id);
+        Assert.Equal(A.Gekko, Next());
+        session.NotifyActionUsed(A.Gekko.Id);
+        Assert.Equal(A.HissatsuSenei, Next());
+        Assert.Equal(A.HissatsuSenei, Next());
+        session.NotifyActionUsed(A.HissatsuSenei.Id);
+        Assert.Equal(A.Higanbana, Next());
+        session.NotifyActionUsed(A.Higanbana.Id);
+        Assert.Equal(A.Zanshin, Next());
+    }
 
     [Theory]
     [InlineData(RotationMode.SingleTarget, 2.08f, WeaveStyle.Double, 0.15f)]
@@ -29,27 +57,69 @@ public sealed class SamuraiBurstTimelineTests(ITestOutputHelper output)
     [InlineData(RotationMode.SingleTarget, 2.08f, WeaveStyle.Double, 0.10f)]
     [InlineData(RotationMode.Aoe, 2.08f, WeaveStyle.Single, 0.10f)]
     [InlineData(RotationMode.Aoe, 2.08f, WeaveStyle.Double, 0.10f)]
-    public void EachMinuteGetsMeikyoAndTendoWithoutAccumulatingDrift(
-        RotationMode mode, float gcd, WeaveStyle weave, float margin)
+    [InlineData(RotationMode.SingleTarget, 2.14f, WeaveStyle.Single, 0.10f)]
+    [InlineData(RotationMode.SingleTarget, 2.14f, WeaveStyle.Double, 0.10f)]
+    [InlineData(RotationMode.Aoe, 2.14f, WeaveStyle.Single, 0.10f)]
+    [InlineData(RotationMode.Aoe, 2.14f, WeaveStyle.Double, 0.10f)]
+    [InlineData(RotationMode.SingleTarget, 2.08f, WeaveStyle.Single, 0.15f, true)]
+    [InlineData(RotationMode.SingleTarget, 2.08f, WeaveStyle.Double, 0.15f, true)]
+    [InlineData(RotationMode.SingleTarget, 2.14f, WeaveStyle.Single, 0.15f, true)]
+    [InlineData(RotationMode.SingleTarget, 2.14f, WeaveStyle.Double, 0.15f, true)]
+    [InlineData(RotationMode.Aoe, 2.08f, WeaveStyle.Double, 0.15f, true)]
+    [InlineData(RotationMode.Aoe, 2.14f, WeaveStyle.Double, 0.15f, true)]
+    [InlineData(RotationMode.Aoe, 2.08f, WeaveStyle.Single, 0.15f, true)]
+    [InlineData(RotationMode.Aoe, 2.14f, WeaveStyle.Single, 0.15f, true)]
+    public void EachMinuteGetsMeikyoAndEveryTwoMinutesGetsTheFullDelayedBurst(
+        RotationMode mode, float gcd, WeaveStyle weave, float margin, bool frequent = false)
     {
-        var fight = new DummyPull(100, mode, gcd, weave, margin);
+        var fight = new DummyPull(100, mode, gcd, weave, margin, frequent);
         fight.Run();
-        output.WriteLine("Meikyo (s) " + string.Join(", ", fight.Meikyo.Select(t => t.ToString("0.00"))));
-        output.WriteLine("Tendo (s) " + string.Join(", ", fight.Tendo.Select(t => t.ToString("0.00"))));
-        Assert.True(fight.ReachedFullCharges);
+        var aoe = mode == RotationMode.Aoe;
+        var spender = aoe ? A.HissatsuGuren : A.HissatsuSenei;
+        var tendoHit = aoe ? A.TendoGoken : A.TendoSetsugekka;
+        var burst = new List<ActionRef> { spender, tendoHit, aoe ? A.TendoKaeshiGoken : A.TendoKaeshiSetsugekka,
+            A.OgiNamikiri, A.KaeshiNamikiri, A.Zanshin };
+        if (!aoe) burst.AddRange([A.Higanbana, A.Shoha]);
+        foreach (var skill in burst.Append(A.Ikishoten).Append(A.MeikyoShisui))
+            output.WriteLine($"{mode} {gcd:F2} {weave} {margin:F2}{(frequent ? "F" : "")} {skill.Name} | " +
+                string.Join(", ", fight.Times(skill).Select(t => t.ToString("0.00"))));
+        // Check the opener and every even minute through 14:25. For casted hits
+        // require both the start and the full 1.30s cast to be inside the buffs.
+        for (var minute = 0; minute < Minutes; minute += 2)
+        {
+            var start = minute * 60 + 5;
+            foreach (var skill in burst)
+            {
+                var cast = skill == tendoHit || skill == A.OgiNamikiri || skill == A.Higanbana ? 1.30f : 0f;
+                Assert.True(fight.Times(skill).Any(t => t >= start && t + cast < start + 20),
+                    $"Missing {skill.Name} in [{start}, {start + 20})");
+            }
+        }
+        var spends = fight.Times(spender).Where(t => t < Minutes * 60).ToArray();
+        Assert.Equal(Minutes, spends.Length);
+        for (var i = 1; i < spends.Length; i++)
+            Assert.True(spends[i] - spends[i - 1] >= 59.999f);
+        Assert.Equal(8, fight.IkishotenUses);
         Assert.Equal(fight.IkishotenUses, fight.OgiUses);
         Assert.Equal(fight.IkishotenUses, fight.ZanshinUses);
         var openerUses = mode == RotationMode.SingleTarget ? 2 : 1;
         Assert.Equal(openerUses, fight.Meikyo.Count(t => t < 20));
-        Assert.Equal(openerUses + Minutes, fight.Meikyo.Count);
-        Assert.Equal(openerUses + Minutes, fight.Tendo.Count);
+        var spare = !aoe && gcd == 2.14f;
+        if (spare)
+            Assert.Single(fight.Meikyo.Where(t => t is >= 378f and < 392f));
+        else
+            Assert.True(fight.ReachedFullCharges);
+        Assert.Equal(openerUses + Minutes + (spare ? 1 : 0), fight.Meikyo.Count);
+        Assert.Equal(fight.Meikyo.Count, fight.Tendo.Count);
         for (var i = 1; i <= Minutes; i++)
         {
             var start = i * 60;
-            var meikyo = fight.Meikyo[openerUses + i - 1];
-            var tendo = fight.Tendo[openerUses + i - 1];
-            Assert.InRange(meikyo, start, start + (mode == RotationMode.SingleTarget ? 6f : 9f));
-            Assert.InRange(tendo, meikyo, start + 20f);
+            // A delayed even burst can defer setup until after a pre-buff
+            // Iaijutsu. The spare at six minutes can push the next refill to :06.
+            var limit = i % 2 == 0 ? (aoe ? 11 : 8) : aoe || spare && i == 7 ? 9 : 6;
+            var meikyo = Assert.Single(fight.Meikyo.Where(t => t >= start && t < start + 18));
+            Assert.InRange(meikyo, start, start + limit);
+            Assert.Contains(fight.Tendo, t => t >= meikyo && t < start + (i % 2 == 0 ? 25 : 20));
         }
     }
 
@@ -76,7 +146,8 @@ public sealed class SamuraiBurstTimelineTests(ITestOutputHelper output)
         }
     }
 
-    private sealed class DummyPull(byte level, RotationMode mode, float gcd, WeaveStyle weave, float margin = 0.15f)
+    private sealed class DummyPull(byte level, RotationMode mode, float gcd, WeaveStyle weave,
+        float margin = 0.15f, bool frequent = false)
     {
         private readonly RotationSession session = new(JobRegistry.Create(34)!, new RotationSettings
         {
@@ -94,6 +165,8 @@ public sealed class SamuraiBurstTimelineTests(ITestOutputHelper output)
         private int stacks;
         private float refill = float.PositiveInfinity;
         private float ikishoten = float.NegativeInfinity, spender = float.NegativeInfinity, dot;
+        private readonly List<(ActionRef Action, float Time)> uses = [];
+        public IEnumerable<float> Times(ActionRef a) => uses.Where(u => u.Action == a).Select(u => u.Time);
         public List<float> Meikyo { get; } = [];
         public List<float> Tendo { get; } = [];
         public int IkishotenUses { get; private set; }
@@ -109,8 +182,8 @@ public sealed class SamuraiBurstTimelineTests(ITestOutputHelper output)
                 Assert.Equal(A.TrueNorth.Id, Press(-5, 0)!.Id);
             }
 
-            // Sample every GCD and the gaps between them. An Iaijutsu or Ogi cast
-            // leaves room for only a late weave. Skip presses when nothing fits.
+            // Run through the next minute's burst too, so a spare Meikyo near
+            // the end of the fight cannot quietly take the 15:00 charge.
             for (var n = 0; n * gcd < Minutes * 60 + 20; n++)
             {
                 var start = n * gcd;
@@ -118,6 +191,16 @@ public sealed class SamuraiBurstTimelineTests(ITestOutputHelper output)
                 Assert.Equal(ActionKind.Gcd, hit.Kind);
                 var cast = hit == A.OgiNamikiri || hit == A.Higanbana || hit == A.MidareSetsugekka
                     || hit == A.TenkaGoken || hit == A.TendoGoken || hit == A.TendoSetsugekka;
+                if (frequent)
+                {
+                    // Scale the cast with skill speed and check every 50ms after
+                    // it finishes. A weave imposes its own animation lock.
+                    for (var gap = cast ? 1.30f * gcd / 2.5f : 0.64f; gap <= gcd - 0.65f - margin; )
+                        gap += Press(start + gap, gcd - gap) is null ? 0.05f : 0.66f;
+                    continue;
+                }
+                // Stress the original sparse inputs and a full 1.30s post-cast
+                // delay. At 2.08 with the default margin this misses opener Senei.
                 if (!cast)
                     Press(start + 0.64f, gcd - 0.64f);
                 Press(start + 1.30f, gcd - 1.30f);
@@ -133,10 +216,26 @@ public sealed class SamuraiBurstTimelineTests(ITestOutputHelper output)
                 ReachedFullCharges |= charges == capacity;
                 refill = charges == capacity ? float.PositiveInfinity : refill + 55;
             }
-            actions.WithCharges(A.MeikyoShisui.Id, charges, capacity)
+            var fullRecharge = charges == capacity ? 0 : refill - at + (capacity - charges - 1) * 55;
+            actions.WithCharges(A.MeikyoShisui.Id, charges, capacity, fullRecharge)
                 .OnCooldown(A.Ikishoten.Id, Math.Max(0, ikishoten - at))
                 .OnCooldown(A.HissatsuSenei.Id, Math.Max(0, spender - at))
                 .OnCooldown(A.HissatsuGuren.Id, Math.Max(0, spender - at));
+            // FakeActionState normally accepts actions inside the GCD queue threshold.
+            // Off-globals need the full recast and enough gauge before they can go off.
+            void Available(ActionRef a, bool ready)
+            {
+                if (ready) actions.Usable(a.Id);
+                else actions.Unusable(a.Id);
+            }
+            var sam = s.Gauges.Samurai;
+            Available(A.Ikishoten, at >= ikishoten);
+            Available(A.HissatsuSenei, at >= spender && sam.Kenki >= 25);
+            Available(A.HissatsuGuren, at >= spender && sam.Kenki >= 25);
+            Available(A.Zanshin, buffs.GetValueOrDefault(A.ZanshinReady.Id) > at && sam.Kenki >= 50);
+            Available(A.Shoha, sam.Meditation >= 3);
+            Available(A.HissatsuShinten, sam.Kenki >= 25);
+            Available(A.HissatsuGyoten, sam.Kenki >= 10);
             s.Now = at + 14;
             s.InCombat = at >= 0;
             s.CombatDuration = Math.Max(0, at);
@@ -149,6 +248,7 @@ public sealed class SamuraiBurstTimelineTests(ITestOutputHelper output)
             var action = session.Resolve(mode, s, actions).Action;
             if (remaining > 0 && action.Kind == ActionKind.Gcd)
                 return null;
+            uses.Add((action, at));
             session.NotifyActionUsed(action.Id);
             Apply(action, at);
             return action;
