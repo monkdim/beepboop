@@ -196,6 +196,7 @@ public sealed class Plugin : IDalamudPlugin
             Interop, Log, Party, () => _config.Enabled && _config.AetherialManipulationToTank,
             CardForRotationButton, () => Objects.LocalPlayer);
         _partyTargeting.GroundActionForButton = GroundActionForRotationButton;
+        _partyTargeting.IsIdleButton = IsIdleHealingButton;
         _partyTargeting.EnemyActionForButton = EnemyActionForRotationButton;
         _partyTargeting.NearbyEnemyForAction = NearbyEnemyForAoeAction;
         _actionState.NearbyEnemyForAction = NearbyEnemyForAoeAction;
@@ -553,8 +554,8 @@ public sealed class Plugin : IDalamudPlugin
         // established the plugin still does its job, and the slot keeps its own art.
         _icons.Enable();
 
-        // Only install the press hook when teleport assistance or AST cards need it.
-        if (_pvpArmed || _config.AetherialManipulationToTank || Objects.LocalPlayer?.ClassJob.RowId is 33 or 34 or 38)
+        // Used for targeting and for healing buttons with no eligible action.
+        if (_pvpArmed || _config.AetherialManipulationToTank || Objects.LocalPlayer?.ClassJob.RowId is 28 or 33 or 34 or 38 or 40)
             _partyTargeting.Enable();
 
         if (!_pvpArmed && _config.LockMovementWhileCasting)
@@ -708,8 +709,10 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
-        if (jobId is 33 or 34 or 38 && !_partyTargeting.IsActive)
+        if (jobId is 28 or 33 or 34 or 38 or 40 && !_partyTargeting.IsActive)
             _partyTargeting.Enable();
+        if (jobId is 28 or 40 && !_partyTargeting.IsActive)
+            Chat.PrintError("[One Two Punch] Healing buttons unavailable. Their slots keep their original game actions.");
 
         _job = rotation;
         _session = new RotationSession(rotation, _config.ToRotationSettings());
@@ -917,6 +920,10 @@ public sealed class Plugin : IDalamudPlugin
         return 0;
     }
 
+    private bool IsIdleHealingButton(uint actionId) =>
+        _job?.JobId is 28 or 40 && Classify(actionId) is { } mode && mode >= RotationMode.Extra1
+        && Resolve(mode)?.IsIdle == true;
+
     private RotationMode? Classify(uint actionId)
     {
         if (!_config.Enabled || _job is null || _session is null || ClientState.IsPvP != _pvpArmed)
@@ -950,7 +957,16 @@ public sealed class Plugin : IDalamudPlugin
             Remember(_job.AoeButton.Id, RotationMode.Aoe);
 
         for (var i = 0; i < _job.ExtraButtons.Count; i++)
-            Remember(_job.ExtraButtons[i].Host.Id, (RotationMode)((int)RotationMode.Extra1 + i));
+        {
+            var button = _job.ExtraButtons[i];
+            if (button.IdleWhenUnavailable && !_partyTargeting.IsActive)
+                continue;
+            Remember(button.Host.Id, (RotationMode)((int)RotationMode.Extra1 + i));
+        }
+
+        // The fairy tether can change Aetherpact between level changes.
+        if (_job is ScholarRotation && _partyTargeting.IsActive)
+            _buttonForms[ScholarRotation.DissolveUnion] = RotationMode.Extra2;
 
         RememberSyncedDownForms();
 
@@ -1083,7 +1099,7 @@ public sealed class Plugin : IDalamudPlugin
 
         // Recorded now, while it is still true. The hook answers with this form, so it is
         // what the game will report having cast.
-        if (suggestion.Action.Id != 0)
+        if (!suggestion.IsIdle && suggestion.Action.Id != 0)
             suggestion.AnsweredAs = _replacer.CurrentFormOf(suggestion.Action.Id);
 
         _resolved[mode] = (_frame, suggestion);

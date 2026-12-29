@@ -63,6 +63,7 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
     public Func<uint, uint>? GroundActionForButton { get; set; }
     public Func<uint, uint>? EnemyActionForButton { get; set; }
     public Func<uint, ulong>? NearbyEnemyForAction { get; set; }
+    public Func<uint, bool>? IsIdleButton { get; set; }
 
     /// <summary>How many presses have been pointed at a tank.</summary>
     public long TimesRedirected => _redirected;
@@ -123,6 +124,15 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
     {
         try
         {
+            // The displayed icon of an idle healing slot is its original
+            // host. Do not let the native action bypass its conditions.
+            if (actionType == ActionType.Action && IsIdleButton?.Invoke(actionId) == true)
+            {
+                if (outOptAreaTargeted != null)
+                    *outOptAreaTargeted = false;
+                return false;
+            }
+
             var enemyAction = actionType == ActionType.Action ? EnemyActionForButton?.Invoke(actionId) ?? 0 : 0;
             if (enemyAction != 0)
             {

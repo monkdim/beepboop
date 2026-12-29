@@ -29,5 +29,11 @@ public sealed class ExtraButton(ActionRef host, string name, string purpose, boo
     /// </summary>
     public bool RespectWeaveWindow { get; } = respectWeaveWindow;
 
+    /// <summary>
+    /// If every rule declines, keep the host icon but don't pass the press
+    /// through. A native fallback could cancel Fey Union or spend a cooldown.
+    /// </summary>
+    public bool IdleWhenUnavailable { get; internal set; }
+
     public RotationPlan Plan { get; } = new();
 }

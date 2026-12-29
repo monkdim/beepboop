@@ -21,6 +21,8 @@ public sealed class JobGauges
     public BlackMageGauge BlackMage;
     public SummonerGauge Summoner;
     public byte WhiteMageBloodLily;
+    public ScholarGauge Scholar;
+    public SageGauge Sage;
     public NinjaGauge Ninja;
     public MachinistGauge Machinist;
     public SamuraiGauge Samurai;
@@ -29,6 +31,20 @@ public sealed class JobGauges
     public ReaperGauge Reaper;
     public ViperGauge Viper;
     public PictomancerGauge Pictomancer;
+}
+
+public struct ScholarGauge
+{
+    public byte Aetherflow;
+    public byte FairyGauge;
+    public bool SeraphActive;
+}
+
+public struct SageGauge
+{
+    public byte Addersgall;
+    public byte Addersting;
+    public bool Eukrasia;
 }
 
 // ---- Tanks ---------------------------------------------------------------

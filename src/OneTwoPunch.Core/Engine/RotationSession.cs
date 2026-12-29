@@ -315,13 +315,15 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         // An extra button drives its own sequence, so the global-cooldown split does not
         // apply unless the job asks for it: first matching rule simply wins.
         var fresh = extra is not null && !extra.RespectWeaveWindow
-            ? ResolveSequence(context, plan, fallback)
+            ? ResolveSequence(context, extra)
             : ResolveFresh(context, plan, fallback, modeNote);
-        var stabilised = Stabilise(fresh, context, snapshot.Now, mode);
+        // An ally change or a prepared shield must take effect on this press.
+        // A held cooldown may still be usable but belong to the previous ally.
+        var stabilised = extra?.IdleWhenUnavailable == true ? fresh : Stabilise(fresh, context, snapshot.Now, mode);
 
         // The prompt is decided after stabilisation so it always reflects the window the
         // player is actually looking at.
-        stabilised.PotionPrompt = ShouldPromptPotion(context, stabilised);
+        stabilised.PotionPrompt = !stabilised.IsIdle && ShouldPromptPotion(context, stabilised);
 
         // Set after stabilisation and every frame, so the display tracks the player moving
         // even while the suggestion itself is being held steady.
@@ -329,7 +331,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
 
         // Recorded so the opener can tell "the player went off script" from "the player
         // pressed the button and got what we had put on it". See NotifyActionUsed.
-        if (stabilised.Action.Id != 0)
+        if (!stabilised.IsIdle && stabilised.Action.Id != 0)
             _suggestedSinceLastUse.Add(stabilised.Action.Id);
 
         return stabilised;
@@ -356,17 +358,18 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
     /// </summary>
     private static Suggestion ResolveSequence(
         RotationContext context,
-        RotationPlan plan,
-        ActionRef fallback)
+        ExtraButton button)
     {
-        foreach (var rule in plan.Rules)
+        foreach (var rule in button.Plan.Rules)
         {
             var action = rule.Evaluate(context);
             if (action is not null)
                 return new Suggestion(action, action, rule.NoteFor(context), rule.Positional);
         }
 
-        return new Suggestion(fallback, fallback, "nothing to suggest");
+        return button.IdleWhenUnavailable
+            ? new Suggestion(button.Host, note: "No available heal") { IsIdle = true }
+            : new Suggestion(button.Host, button.Host, "nothing to suggest");
     }
 
     private Suggestion ResolveFresh(

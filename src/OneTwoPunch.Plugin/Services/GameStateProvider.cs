@@ -405,6 +405,24 @@ public sealed unsafe class GameStateProvider(
             case 24:
                 s.Gauges.WhiteMageBloodLily = gauges.Get<WHMGauge>().BloodLily;
                 break;
+            case 28:
+            {
+                var g = gauges.Get<SCHGauge>();
+                ref var t = ref s.Gauges.Scholar;
+                t.Aetherflow = g.Aetherflow;
+                t.FairyGauge = g.FairyGauge;
+                t.SeraphActive = g.SeraphTimer > 0;
+                break;
+            }
+            case 40:
+            {
+                var g = gauges.Get<SGEGauge>();
+                ref var t = ref s.Gauges.Sage;
+                t.Addersgall = g.Addersgall;
+                t.Addersting = g.Addersting;
+                t.Eukrasia = g.Eukrasia;
+                break;
+            }
             case 27:
             {
                 var g = gauges.Get<SMNGauge>();

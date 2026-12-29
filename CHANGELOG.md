@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.106.0
+
+- Sage and Scholar now have four healing buttons alongside both damage rotations. Open `/otp` → Setup to see your hotbar actions. Direct heals prefer available abilities. Regen buttons wait on cooldown. Shields, raises and planned mitigation stay manual.
+- Sage uses Addersgall before Diagnosis or Prognosis. If Eukrasia is prepared, neither fallback can spend your shield. Soteria boosts your selected Kardia partner and Physis handles group regen. Damage uses Toxikon with Addersting while moving or against packs.
+- Scholar uses Lustrate before Physick. Group burst tries Fey Blessing and Indomitability, then Emergency Tactics followed by a converted group heal on the next press. The button waits if the conversion cannot finish in time. The regen buttons protect an active Fey Union.
+- Both Scholar damage buttons spend Aetherflow freely on Energy Drain and refill when empty in combat. The last stack can go to damage. Both jobs use single-target damage on a lone selected enemy and can still use point-blank AoE in a pack without a selected enemy.
+
 ## 1.0.105.0
 
 - The level 100 Samurai opener retries Senei, Zanshin and Shoha if a cast leaves too little room to weave. Your weave limits and the next weaponskill still take priority.
