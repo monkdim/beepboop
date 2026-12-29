@@ -40,6 +40,8 @@ public sealed unsafe class GameStateProvider(
     private double _enemyCountedAt = double.NegativeInfinity;
     private ulong _enemyCountCenter;
     private uint _enemyCountJob;
+    private ulong _pneumaTargetId;
+    private bool _pneumaHitsAnotherEnemy;
 
     private double _rangeCheckedAt;
     private float _outOfRangeFor;
@@ -150,6 +152,7 @@ public sealed unsafe class GameStateProvider(
 
         s.TargetId = battleTarget?.GameObjectId ?? CombatSnapshot.NoTarget;
         s.HasTarget = battleTarget is not null;
+        s.TargetIsDead = battleTarget?.IsDead == true;
         s.TargetIsHostile = battleTarget is IBattleNpc
             || Plugin.ClientState.IsPvP && battleTarget is IPlayerCharacter opponent
                 && (opponent.StatusFlags & StatusFlags.Hostile) != 0;
@@ -187,18 +190,25 @@ public sealed unsafe class GameStateProvider(
 
         var center = job?.AoeCenteredOnPlayer == true ? player : battleTarget;
         var centerId = center?.GameObjectId ?? CombatSnapshot.NoTarget;
+        var pneumaTarget = job?.JobId == 40 && config.SageAoePneuma && s.InCombat
+            && s.Level >= 90 && s.TargetDistance <= job.AoeRadius ? battleTarget as IBattleNpc : null;
+        var pneumaId = pneumaTarget?.GameObjectId ?? 0;
         if (job is not null && (s.Now - _enemyCountedAt >= EnemyCountInterval
             || !job.AoeIncludesHitboxRadius
-            || centerId != _enemyCountCenter || job.JobId != _enemyCountJob))
+            || centerId != _enemyCountCenter || job.JobId != _enemyCountJob || pneumaId != _pneumaTargetId))
         {
+            _pneumaHitsAnotherEnemy = false;
             _enemyCount = !job.AoeCenteredOnPlayer && !s.TargetIsHostile ? 0
-                : EnemyCounter.CountAround(objects, center, job.AoeRadius, job.AoeIncludesHitboxRadius);
+                : EnemyCounter.CountAround(objects, center, job.AoeRadius, job.AoeIncludesHitboxRadius,
+                    pneumaTarget, out _pneumaHitsAnotherEnemy);
+            _pneumaTargetId = pneumaId;
             _enemyCountedAt = s.Now;
             _enemyCountCenter = centerId;
             _enemyCountJob = job.JobId;
         }
 
         s.EnemiesInAoeRange = job is null ? 0 : _enemyCount;
+        s.PneumaHitsAnotherEnemy = pneumaTarget is not null && _pneumaHitsAnotherEnemy;
 
         s.Position = config.DetectPositionals && battleTarget is not null
             ? PositionMath.Relative(player, battleTarget)
@@ -234,12 +244,17 @@ public sealed unsafe class GameStateProvider(
         }
 
         _target.Clear();
+        s.TargetHasPendingRaise = false;
         if (targets.Target is IBattleChara battleTarget)
         {
             foreach (var status in battleTarget.StatusList)
             {
                 if (status.StatusId == 0)
                     continue;
+
+                // Another healer's pending raise matters even though their DoTs do not.
+                if (status.StatusId == 148)
+                    s.TargetHasPendingRaise = true;
 
                 // Only our own debuffs. Another Dragoon's dot must never suppress ours.
                 if (status.SourceId != player.EntityId)

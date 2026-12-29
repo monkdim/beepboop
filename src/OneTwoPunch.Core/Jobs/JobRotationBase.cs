@@ -175,8 +175,8 @@ public abstract class JobRotationBase : IJobRotation
         string purpose,
         bool respectWeaveWindow = false)
     {
-        if (_extraButtons.Count >= 4)
-            throw new InvalidOperationException("A job may declare at most four extra buttons.");
+        if (_extraButtons.Count >= (int)RotationMode.Extra8 - (int)RotationMode.Extra1 + 1)
+            throw new InvalidOperationException("A job may declare at most eight extra buttons.");
 
         var button = new ExtraButton(host, name, purpose, respectWeaveWindow);
         _extraButtons.Add(button);

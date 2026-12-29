@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.107.0
+
+- Sage has an optional **16-button controller layout** under `/otp` → Setup. The guide keeps Icarus and Sprint on the main bar. The original layout is still the default.
+- Diagnosis and Prognosis get dedicated shield sequences. Direct heals can refill with Rhizomata. Soteria can assign Kardia once and then boost the same partner. Pneuma pairs with Zoe and Egeiro pairs with Swiftcast. Each step takes one press.
+- Both Sage damage buttons can open with Eukrasia and Toxikon II, then apply the matching damage-over-time spell. Phlegma, Psyche and refreshes use an estimated buff window from seconds 5–25 every two minutes.
+- Pneuma stays available for healing unless you enable the separate AoE option. That option checks for another nearby enemy in line with the target. Single-target DPS leaves Pneuma alone.
+
 ## 1.0.106.0
 
 - Sage and Scholar now have four healing buttons alongside both damage rotations. Open `/otp` → Setup to see your hotbar actions. Direct heals prefer available abilities. Regen buttons wait on cooldown. Shields, raises and planned mitigation stay manual.

@@ -32,7 +32,8 @@ public sealed class SageScholarButtonTests
         var rotation = JobRegistry.Create(job)!;
         Assert.Equal(st, rotation.SingleTargetButton.Id);
         Assert.Equal(aoe, rotation.AoeButton.Id);
-        Assert.Equal(new[] { heal, sustain, group, regen }, rotation.ExtraButtons.Select(b => b.Host.Id));
+        Assert.Equal(new[] { heal, sustain, group, regen },
+            rotation.ExtraButtons.Take(rotation.ActiveExtraCount(false)).Select(b => b.Host.Id));
         Assert.All(rotation.ExtraButtons, b => Assert.True(b.IdleWhenUnavailable));
     }
 

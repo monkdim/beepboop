@@ -65,6 +65,11 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
     public Func<uint, ulong>? NearbyEnemyForAction { get; set; }
     public Func<uint, bool>? IsIdleButton { get; set; }
 
+    // A selected heal can itself be another button's host. Keep the original
+    // press identifiable if the game adjusts that result again inside UseAction.
+    [ThreadStatic] private static uint _pressedAction;
+    internal static uint PressedAction => _pressedAction;
+
     /// <summary>How many presses have been pointed at a tank.</summary>
     public long TimesRedirected => _redirected;
 
@@ -194,7 +199,16 @@ public sealed unsafe class PartyTargetRedirect : IDisposable
             _log.Error(ex, "One Two Punch: party targeting failed, leaving the press alone");
         }
 
-        return _hook!.Original(self, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
+        var previous = _pressedAction;
+        _pressedAction = actionType == ActionType.Action ? actionId : 0;
+        try
+        {
+            return _hook!.Original(self, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
+        }
+        finally
+        {
+            _pressedAction = previous;
+        }
     }
 
     /// <summary>Whether the press already has somebody worth jumping to.</summary>

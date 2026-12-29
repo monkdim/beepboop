@@ -1,4 +1,6 @@
 using Dalamud.Game.Command;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -76,12 +78,12 @@ public sealed class Plugin : IDalamudPlugin
 
     /// <summary>
     /// Every id that is one of our buttons, including the upgraded form the player's hotbar
-    /// actually carries. Rebuilt on a job switch and on a level change, which is the only
-    /// time it can change.
+    /// actually carries. Rebuilt on job, level and layout changes.
     /// </summary>
     private readonly Dictionary<uint, RotationMode> _buttonForms = [];
 
     private byte _buttonFormsLevel;
+    [ThreadStatic] private static bool _checkingSageActions;
     private double _now;
 
     /// <summary>
@@ -191,7 +193,7 @@ public sealed class Plugin : IDalamudPlugin
         _actionState.FormResolver = _replacer.CurrentFormOf;
 
         _icons = new HotbarIconReplacer(Interop, Log, Classify, Resolve);
-        _painter = new HotbarIconPainter(Log, Classify, Resolve);
+        _painter = new HotbarIconPainter(Log, Classify, Resolve, NativeSageShieldForm);
         _partyTargeting = new PartyTargetRedirect(
             Interop, Log, Party, () => _config.Enabled && _config.AetherialManipulationToTank,
             CardForRotationButton, () => Objects.LocalPlayer);
@@ -290,6 +292,8 @@ public sealed class Plugin : IDalamudPlugin
                 _resolved.Clear();
                 _lastSuggestion.Clear();
                 _frameSnapshotAt = -1;
+                if (_job is SageRotation)
+                    _buttonForms.Clear(); // Rebuild below before resolving or painting this frame.
             }
         }
 
@@ -367,9 +371,13 @@ public sealed class Plugin : IDalamudPlugin
             Resolve(RotationMode.SingleTarget);
             Resolve(RotationMode.Aoe);
 
-            var extras = _job?.ExtraButtons.Count ?? 0;
+            var extras = _job?.ActiveExtraCount(_config.SageControllerLayout) ?? 0;
             for (var i = 0; i < extras; i++)
+            {
+                if (_job!.ExtraButtons[i].IdleWhenUnavailable && !_partyTargeting.IsActive)
+                    continue;
                 Resolve((RotationMode)((int)RotationMode.Extra1 + i));
+            }
         }
 
         // And now the icons, with both buttons already worked out - so every lookup the
@@ -920,16 +928,75 @@ public sealed class Plugin : IDalamudPlugin
         return 0;
     }
 
-    private bool IsIdleHealingButton(uint actionId) =>
-        _job?.JobId is 28 or 40 && Classify(actionId) is { } mode && mode >= RotationMode.Extra1
-        && Resolve(mode)?.IsIdle == true;
+    private uint? NativeSageShieldForm(uint host)
+    {
+        if (_job is not SageRotation || !_replacer.IsActive)
+            return null;
+        if (host == SageRotation.ActionId(24284) || host == SageRotation.ActionId(24286))
+            return _replacer.CurrentFormOf(host);
+        return null;
+    }
+
+    private bool IsIdleHealingButton(uint actionId)
+    {
+        if (_job?.JobId is not (28 or 40) || Classify(actionId) is not { } mode || mode < RotationMode.Extra1)
+            return false;
+
+        var suggestion = Resolve(mode);
+        if (suggestion?.IsIdle == true)
+            return true;
+
+        if (_job is SageRotation && suggestion is not null)
+        {
+            // Recheck state that may have changed since the HUD was painted.
+            var chosen = suggestion.Action.Id;
+            if (mode is RotationMode.Extra1 or RotationMode.Extra3
+                && (chosen == SageRotation.ActionId(24284) || chosen == SageRotation.ActionId(24286)))
+                return SageRotation.IsShield(_replacer.CurrentFormOf(chosen));
+
+            if (mode == RotationMode.Extra8 || chosen == SageRotation.ActionId(24285))
+            {
+                var raise = mode == RotationMode.Extra8;
+                if (Targets.Target is not IPlayerCharacter { IsTargetable: true } ally
+                    || ally.GameObjectId != _frameSnapshot?.TargetId || ally.IsDead != raise)
+                    return true;
+                if (raise && ally.StatusList.Any(status => status.StatusId == 148))
+                    return true;
+            }
+
+            if (chosen == SageRotation.ActionId(24300))
+                return Targets.Target is not IBattleNpc { IsDead: false, IsTargetable: true } enemy
+                    || enemy.GameObjectId != _frameSnapshot?.TargetId;
+        }
+
+        return false;
+    }
 
     private RotationMode? Classify(uint actionId)
     {
         if (!_config.Enabled || _job is null || _session is null || ClientState.IsPvP != _pvpArmed)
             return null;
 
-        return _buttonForms.TryGetValue(actionId, out var mode) ? mode : null;
+        if (!_buttonForms.TryGetValue(actionId, out var mode))
+            return null;
+
+        // Native readiness checks must see Diagnosis as the heal, even when
+        // its hotbar slot doubles as a shield button. Also stop intercepting
+        // a disabled slot immediately, before the next frame rebuilds the map.
+        if (_job is SageRotation)
+        {
+            if (_checkingSageActions || (!_config.SageControllerLayout && mode >= RotationMode.Extra5))
+                return null;
+
+            // Only the pressed button owns this cast. A Druochole fallback
+            // to Diagnosis must not start the shield sequence in turn.
+            var pressed = PartyTargetRedirect.PressedAction;
+            if (_config.SageControllerLayout && pressed != 0
+                && _buttonForms.TryGetValue(pressed, out var pressedMode) && pressedMode != mode)
+                return null;
+        }
+
+        return mode;
     }
 
     /// <summary>
@@ -956,7 +1023,8 @@ public sealed class Plugin : IDalamudPlugin
         if (_job.AoeButton.Id != _job.SingleTargetButton.Id)
             Remember(_job.AoeButton.Id, RotationMode.Aoe);
 
-        for (var i = 0; i < _job.ExtraButtons.Count; i++)
+        var extras = _job.ActiveExtraCount(_config.SageControllerLayout);
+        for (var i = 0; i < extras; i++)
         {
             var button = _job.ExtraButtons[i];
             if (button.IdleWhenUnavailable && !_partyTargeting.IsActive)
@@ -968,7 +1036,28 @@ public sealed class Plugin : IDalamudPlugin
         if (_job is ScholarRotation && _partyTargeting.IsActive)
             _buttonForms[ScholarRotation.DissolveUnion] = RotationMode.Extra2;
 
-        RememberSyncedDownForms();
+        if (_job is SageRotation)
+        {
+            // Eukrasia changes several spells together between frames.
+            // Register each family under its own verified host. Eukrasia
+            // itself is never a host, and disabled hosts have no aliases.
+            SageForms(24283, 24306, 24312, 24293, 24308, 24314);
+            SageForms(24297, 24315, 37032);
+            SageForms(24288, 24302);
+            SageForms(24284, 24291);
+            SageForms(24286, 24292, 37034);
+        }
+        else
+            RememberSyncedDownForms();
+
+        void SageForms(uint host, params ReadOnlySpan<uint> forms)
+        {
+            if (!_buttonForms.TryGetValue(SageRotation.ActionId(host), out var mode))
+                return;
+
+            foreach (var form in forms)
+                _buttonForms[SageRotation.ActionId(form)] = mode;
+        }
 
         void Remember(uint id, RotationMode mode)
         {
@@ -976,6 +1065,9 @@ public sealed class Plugin : IDalamudPlugin
                 return;
 
             _buttonForms[id] = mode;
+
+            if (_job is SageRotation)
+                return;
 
             var upgraded = _replacer.CurrentFormOf(id);
             if (upgraded != 0 && upgraded != id)
@@ -1087,6 +1179,8 @@ public sealed class Plugin : IDalamudPlugin
         // Keep their readiness caches separate, and restore the scope after nested queries.
         var previousNearbyTargets = _actionState.UseNearbyTargets;
         _actionState.UseNearbyTargets = mode == RotationMode.Aoe;
+        var wasCheckingSageActions = _checkingSageActions;
+        _checkingSageActions = _job is SageRotation;
         Suggestion suggestion;
         try
         {
@@ -1095,6 +1189,7 @@ public sealed class Plugin : IDalamudPlugin
         finally
         {
             _actionState.UseNearbyTargets = previousNearbyTargets;
+            _checkingSageActions = wasCheckingSageActions;
         }
 
         // Recorded now, while it is still true. The hook answers with this form, so it is

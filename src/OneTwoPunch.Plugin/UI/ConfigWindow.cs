@@ -4,6 +4,7 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using OneTwoPunch.Core.Engine;
 using OneTwoPunch.Core.Jobs;
+using OneTwoPunch.Core.Jobs.Healers;
 using OneTwoPunch.Core.Model;
 using OneTwoPunch.Plugin.Services;
 
@@ -329,22 +330,39 @@ public sealed class ConfigWindow(
             return;
         }
 
-        ImGui.TextWrapped($"Put these actions on your hotbar for {job.Name}.");
-        ImGui.Spacing();
+        if (job is SageRotation)
+        {
+            Toggle("Sage 16-button controller layout", ref config.SageControllerLayout,
+                "Combines shields on Diagnosis and Prognosis, Zoe on Pneuma and Swiftcast on Egeiro. "
+                + "Turning this off restores those four native actions and keeps the original healing buttons.");
+            Toggle("Allow Pneuma for Sage AoE damage", ref config.SageAoePneuma,
+                "Uses Pneuma if another nearby enemy is in line with your target. Leave off to save it for healing.");
+            ImGui.Spacing();
+        }
 
-        ImGui.BulletText($"Single target:  {job.SingleTargetButton.Name}");
-        ImGui.BulletText($"AoE:            {job.AoeButton.Name}");
+        var controller = job is SageRotation && config.SageControllerLayout;
+        var extras = job.ActiveExtraCount(config.SageControllerLayout);
+        if (controller)
+            DrawSageControllerLayout();
+        else
+        {
+            ImGui.TextWrapped($"Put these actions on your hotbar for {job.Name}.");
+            ImGui.Spacing();
 
-        foreach (var extra in job.ExtraButtons)
-            ImGui.BulletText($"{extra.Name}:{new string(' ', Math.Max(1, 15 - extra.Name.Length))}{extra.Host.Name}");
+            ImGui.BulletText($"Single target:  {job.SingleTargetButton.Name}");
+            ImGui.BulletText($"AoE:            {job.AoeButton.Name}");
 
-        if (job.ExtraButtons.Count > 0)
+            foreach (var extra in job.ExtraButtons.Take(extras))
+                ImGui.BulletText($"{extra.Name}:{new string(' ', Math.Max(1, 15 - extra.Name.Length))}{extra.Host.Name}");
+        }
+
+        if (extras > 0 && (!controller || ImGui.CollapsingHeader("Healing priorities")))
         {
             ImGui.Spacing();
-            ImGui.TextWrapped(
-                "Additional buttons and their priorities");
+            if (!controller)
+                ImGui.TextWrapped("Additional buttons and their priorities");
 
-            foreach (var extra in job.ExtraButtons)
+            foreach (var extra in job.ExtraButtons.Take(extras))
             {
                 ImGui.Spacing();
                 ImGui.TextColored(new Vector4(1f, 0.85f, 0.4f, 1f), extra.Name);
@@ -354,9 +372,13 @@ public sealed class ConfigWindow(
         }
 
         ImGui.Spacing();
-        ImGui.TextWrapped(
-            "Their icons will change as you play to show the action that is correct right now. "
-            + "Pressing one casts exactly what the icon shows, once.");
+        if (controller)
+            ImGui.TextWrapped("Press once per action. A shield takes two presses when Eukrasia is off. "
+                + "An unavailable heal stays idle.");
+        else
+            ImGui.TextWrapped(
+                "Their icons will change as you play to show the action that is correct right now. "
+                + "Pressing one casts exactly what the icon shows, once.");
 
         ImGui.Separator();
         ImGui.TextDisabled("Action data");
@@ -379,6 +401,44 @@ public sealed class ConfigWindow(
             }
 
             ImGui.TextDisabled("Run /otp verify after a patch, or to paste into a bug report.");
+        }
+    }
+
+    private static void DrawSageControllerLayout()
+    {
+        ImGui.TextUnformatted("Suggested cross hotbar");
+        ImGui.TextWrapped("Place these actions yourself. Your current hotbar layout stays in place.");
+        if (ImGui.BeginTable("##sage-cross-hotbar", 3,
+                ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingFixedFit))
+        {
+            ImGui.TableSetupColumn("Button");
+            ImGui.TableSetupColumn("R2");
+            ImGui.TableSetupColumn("L2");
+            ImGui.TableHeadersRow();
+            Row("Cross", "Dosis", "Druochole");
+            Row("Circle", "Dyskrasia", "Ixochole");
+            Row("Square", "Icarus", "Diagnosis (shield)");
+            Row("Triangle", "Sprint", "Prognosis (group shield)");
+            Row("D-pad up", "Kerachole", "Soteria (Kardia)");
+            Row("D-pad down", "Taurochole", "Physis II");
+            Row("D-pad left", "Holos", "Esuna");
+            Row("D-pad right", "Pneuma (Zoe)", "Egeiro (Swiftcast)");
+            ImGui.EndTable();
+        }
+
+        ImGui.TextWrapped("Keep Haima, Panhaima, Philosophia, Krasis, Pepsis, Rescue, Surecast "
+            + "and Limit Break on a second bar.");
+        ImGui.Spacing();
+
+        static void Row(string button, string right, string left)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(button);
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(right);
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(left);
         }
     }
 

@@ -47,10 +47,10 @@ public static class WelcomeContent
         ImGui.SetCursorScreenPos(new Vector2(origin.X, header.Y + 112 * scale));
         ImGui.TextColored(Muted, "A few little upgrades, made for your hands.");
         ImGui.Dummy(new Vector2(0, 5 * scale));
-        Card("01", "Little fairy, big heals", "Scholar gets four healing buttons. Group burst can use Emergency Tactics, then turn your next group shield into healing.", Mint, width, scale);
-        Card("02", "Sage has your back", "Druochole and Ixochole use Addersgall first. Soteria boosts your Kardia partner. Physis handles group regen.", Peach, width, scale);
+        Card("01", "Sage fits in your hands", "Try the 16-button layout in /otp Setup. Shields get their own buttons, with room for Icarus and Sprint.", Mint, width, scale);
+        Card("02", "A little more punch", "Both Sage damage buttons plan Phlegma and Psyche around party buffs. Pneuma stays yours for healing by default.", Peach, width, scale);
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
-        ImGui.TextColored(Muted, "Find the buttons in /otp Setup. Scholar damage can spend every Aetherflow stack. Regen buttons never fall back to shields.");
+        ImGui.TextColored(Muted, "Your hotbar stays put. Turn on the Sage layout to see where each action goes. Press once per step.");
         ImGui.PopTextWrapPos();
         ImGui.Dummy(new Vector2(0, 3 * scale));
         ImGui.PushStyleColor(ImGuiCol.Button, Mint);

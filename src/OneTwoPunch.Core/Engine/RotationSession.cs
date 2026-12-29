@@ -1,4 +1,5 @@
 using OneTwoPunch.Core.Jobs;
+using OneTwoPunch.Core.Jobs.Healers;
 using OneTwoPunch.Core.Model;
 
 namespace OneTwoPunch.Core.Engine;
@@ -305,6 +306,8 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
             LastMinuteBurstAt = _lastMinuteBurstAt,
         };
         var extra = ExtraFor(mode);
+        if (extra is not null && (int)mode - (int)RotationMode.Extra1 >= job.ActiveExtraCount(settings.SageControllerLayout))
+            return new Suggestion(extra.Host, note: "Controller layout disabled") { IsIdle = true };
 
         var plan = extra?.Plan
             ?? (effectiveMode == RotationMode.Aoe ? job.Aoe : job.SingleTarget);
@@ -340,14 +343,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
     /// <summary>The extra button for this mode, or null for the two main buttons.</summary>
     private ExtraButton? ExtraFor(RotationMode mode)
     {
-        var index = mode switch
-        {
-            RotationMode.Extra1 => 0,
-            RotationMode.Extra2 => 1,
-            RotationMode.Extra3 => 2,
-            RotationMode.Extra4 => 3,
-            _ => -1,
-        };
+        var index = (int)mode - (int)RotationMode.Extra1;
 
         return index >= 0 && index < job.ExtraButtons.Count ? job.ExtraButtons[index] : null;
     }
@@ -904,6 +900,8 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
             && now - current.Since < settings.SuggestionHoldSeconds
             // A spare charge can still read ready after use or after the window closed.
             && current.Suggestion.Action.Id != job.MinuteBurstAction?.Id
+            // A new target or a moving pack can leave just one enemy in the beam.
+            && (job is not SageRotation || current.Suggestion.Action.Id != SageRotation.ActionId(24318))
             && context.Ready(current.Suggestion.Action)
             && (current.Suggestion.Kind == ActionKind.Gcd || context.CanWeave))
         {

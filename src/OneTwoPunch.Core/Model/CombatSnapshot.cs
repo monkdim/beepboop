@@ -17,6 +17,10 @@ public enum RotationMode
     Extra2,
     Extra3,
     Extra4,
+    Extra5,
+    Extra6,
+    Extra7,
+    Extra8,
 }
 
 /// <summary>Positional requirement of a suggested action, surfaced to the HUD as a hint.</summary>
@@ -127,6 +131,11 @@ public sealed class CombatSnapshot
 
     public bool TargetIsHostile { get; set; }
 
+    public bool TargetIsDead { get; set; }
+
+    /// <summary>A raise from any player is waiting for the target to accept.</summary>
+    public bool TargetHasPendingRaise { get; set; }
+
     public bool TargetInRange { get; set; }
 
     public float TargetHpFraction { get; set; } = 1f;
@@ -143,6 +152,9 @@ public sealed class CombatSnapshot
     /// the plugin using the job's own AoE shape and radius.
     /// </summary>
     public int EnemiesInAoeRange { get; set; }
+
+    /// <summary>A second nearby enemy intersects the line to Sage's selected target.</summary>
+    public bool PneumaHitsAnotherEnemy { get; set; }
 
     public RelativePosition Position { get; set; } = RelativePosition.Unknown;
 

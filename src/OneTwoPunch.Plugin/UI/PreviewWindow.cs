@@ -3,7 +3,9 @@ using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using Dalamud.Bindings.ImGui;
+using OneTwoPunch.Core.Engine;
 using OneTwoPunch.Core.Jobs;
+using OneTwoPunch.Core.Jobs.Healers;
 using OneTwoPunch.Core.Model;
 using OneTwoPunch.Plugin.Services;
 
@@ -74,15 +76,48 @@ public sealed class PreviewWindow(
         if (config.ShowPositionalBanner)
             DrawPositionalBanner(single, aoe);
 
+        var rotation = job();
+        // Keep all ten changing slots visible without stacking them down
+        // the whole screen. Pair single and party actions side by side.
+        if (rotation is SageRotation && config.SageControllerLayout &&
+            ImGui.BeginTable("##sage-preview", 2, ImGuiTableFlags.SizingFixedFit))
+        {
+            ImGui.TableNextColumn();
+            DrawRow("Single target", single, size);
+            ImGui.TableNextColumn();
+            DrawRow("AoE", aoe, size);
+            Pair(RotationMode.Extra1, RotationMode.Extra3);
+            Pair(RotationMode.Extra5, RotationMode.Extra6);
+            Pair(RotationMode.Extra2, RotationMode.Extra4);
+            Pair(RotationMode.Extra7, RotationMode.Extra8);
+            ImGui.EndTable();
+            return;
+
+            void Pair(RotationMode first, RotationMode second)
+            {
+                if (!current.ContainsKey(first) && !current.ContainsKey(second))
+                    return;
+                Cell(first);
+                Cell(second);
+            }
+
+            void Cell(RotationMode mode)
+            {
+                ImGui.TableNextColumn();
+                var button = rotation.ExtraButtons[(int)mode - (int)RotationMode.Extra1];
+                DrawRow(button.Name, current.GetValueOrDefault(mode), size);
+            }
+        }
+
         DrawRow("Single target", single, size);
         ImGui.Spacing();
         DrawRow("AoE", aoe, size);
 
-        var rotation = job();
         if (rotation is null)
             return;
 
-        for (var i = 0; i < rotation.ExtraButtons.Count; i++)
+        var extras = rotation.ActiveExtraCount(config.SageControllerLayout);
+        for (var i = 0; i < extras; i++)
         {
             var mode = (RotationMode)((int)RotationMode.Extra1 + i);
             var suggestion = current.GetValueOrDefault(mode);

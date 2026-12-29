@@ -1,3 +1,5 @@
+using OneTwoPunch.Core.Jobs;
+using OneTwoPunch.Core.Jobs.Healers;
 using OneTwoPunch.Core.Model;
 
 namespace OneTwoPunch.Core.Engine;
@@ -36,4 +38,11 @@ public sealed class ExtraButton(ActionRef host, string name, string purpose, boo
     public bool IdleWhenUnavailable { get; internal set; }
 
     public RotationPlan Plan { get; } = new();
+}
+
+public static class ExtraButtonLayout
+{
+    /// <summary>Keep native Sage spells free unless the player has enabled the four controller combos.</summary>
+    public static int ActiveExtraCount(this IJobRotation job, bool sageControllerLayout) =>
+        job is SageRotation && !sageControllerLayout ? Math.Min(4, job.ExtraButtons.Count) : job.ExtraButtons.Count;
 }
