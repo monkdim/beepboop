@@ -406,10 +406,38 @@ public sealed class ConfigWindow(
 
     private static void DrawSageControllerLayout()
     {
-        ImGui.TextUnformatted("Suggested cross hotbar");
-        ImGui.TextWrapped("Place these actions yourself. Your current hotbar layout stays in place.");
-        if (ImGui.BeginTable("##sage-cross-hotbar", 3,
-                ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingFixedFit))
+        ImGui.TextUnformatted("Place these 16 actions anywhere on your hotbar.");
+        ImGui.TextWrapped("Use the highest Dosis, Dyskrasia and Physis upgrades you have learned.");
+        const ImGuiTableFlags table = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV
+            | ImGuiTableFlags.SizingFixedFit;
+        if (ImGui.BeginTable("##sage-actions", 2, table))
+        {
+            ImGui.TableSetupColumn("Action");
+            ImGui.TableSetupColumn("What it does", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 21f);
+            ImGui.TableHeadersRow();
+            Spell("Dosis", "Single-target damage rotation.");
+            Spell("Dyskrasia", "Area damage rotation for enemy groups.");
+            Spell("Druochole", "Heal one ally. Falls back to Diagnosis.");
+            Spell("Ixochole", "Heal the party. Falls back to Prognosis.");
+            Spell("Diagnosis", "Use Eukrasia, then shield one ally.");
+            Spell("Prognosis", "Use Eukrasia, then shield the party.");
+            Spell("Soteria", "Assign Kardia once, then boost its healing.");
+            Spell("Physis", "Heal the party over time.");
+            Spell("Kerachole", "Reduce party damage taken. Adds regen at level 78.");
+            Spell("Taurochole", "Heal one ally and reduce damage they take.");
+            Spell("Holos", "Heal and shield the party, reducing damage taken.");
+            Spell("Pneuma", "Use Zoe if ready, then hit an enemy and heal the party.");
+            Spell("Egeiro", "Swiftcast if ready, then raise a fallen ally.");
+            Spell("Esuna", "Remove a cleansable debuff from an ally.");
+            Spell("Icarus", "Dash to an ally or enemy.");
+            Spell("Sprint", "Run faster.");
+            ImGui.EndTable();
+        }
+
+        if (!ImGui.CollapsingHeader("Suggested controller positions"))
+            return;
+
+        if (ImGui.BeginTable("##sage-cross-hotbar", 3, table))
         {
             ImGui.TableSetupColumn("Button");
             ImGui.TableSetupColumn("R2");
@@ -420,7 +448,7 @@ public sealed class ConfigWindow(
             Row("Square", "Icarus", "Diagnosis (shield)");
             Row("Triangle", "Sprint", "Prognosis (group shield)");
             Row("D-pad up", "Kerachole", "Soteria (Kardia)");
-            Row("D-pad down", "Taurochole", "Physis II");
+            Row("D-pad down", "Taurochole", "Physis");
             Row("D-pad left", "Holos", "Esuna");
             Row("D-pad right", "Pneuma (Zoe)", "Egeiro (Swiftcast)");
             ImGui.EndTable();
@@ -429,6 +457,15 @@ public sealed class ConfigWindow(
         ImGui.TextWrapped("Keep Haima, Panhaima, Philosophia, Krasis, Pepsis, Rescue, Surecast "
             + "and Limit Break on a second bar.");
         ImGui.Spacing();
+
+        static void Spell(string name, string purpose)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(name);
+            ImGui.TableNextColumn();
+            ImGui.TextWrapped(purpose);
+        }
 
         static void Row(string button, string right, string left)
         {

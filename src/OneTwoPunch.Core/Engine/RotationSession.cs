@@ -1,5 +1,6 @@
 using OneTwoPunch.Core.Jobs;
 using OneTwoPunch.Core.Jobs.Healers;
+using OneTwoPunch.Core.Jobs.Samurai;
 using OneTwoPunch.Core.Model;
 
 namespace OneTwoPunch.Core.Engine;
@@ -21,6 +22,8 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
 
     private int _weavesThisWindow;
     private float _lastGcdRemaining;
+    private byte? _level;
+    private readonly SamuraiCombo? _samuraiCombo = job is SamuraiRotation ? new() : null;
 
     private int _openerStep;
     private readonly HashSet<uint> _missedOpenerWeaves = [];
@@ -239,6 +242,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         && WeaveBudget > 0
         && !_openerAborted
         && job.Opener is not null
+        && (_level is null || _level >= job.Opener.MinimumLevel)
         && _openerStep < job.Opener.Steps.Count;
 
     /// <summary>
@@ -255,6 +259,8 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
     /// <summary>Resets all per-pull state. Called on job change, zone change, wipe.</summary>
     public void Reset()
     {
+        _level = null;
+        _samuraiCombo?.Clear();
         _lastMinuteBurstAt = null;
         _combatDuration = 0f;
         _weavesThisWindow = 0;
@@ -278,6 +284,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
     /// </summary>
     public Suggestion Resolve(RotationMode mode, CombatSnapshot snapshot, IActionState actions)
     {
+        _level = snapshot.Level;
         TrackGcdWindow(snapshot);
         TrackCombat(snapshot);
         _combatDuration = snapshot.CombatDuration;
@@ -304,6 +311,7 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
             snapshot, actions, settings, effectiveMode, _weavesThisWindow, WeaveBudget)
         {
             LastMinuteBurstAt = _lastMinuteBurstAt,
+            RecentCombo = _samuraiCombo?.Observe(snapshot) ?? default,
         };
         var extra = ExtraFor(mode);
         if (extra is not null && (int)mode - (int)RotationMode.Extra1 >= job.ActiveExtraCount(settings.SageControllerLayout))
@@ -430,6 +438,12 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
             var note = modeNote ?? gcdMatch?.rule.NoteFor(context);
             return new Suggestion(nextGcd, nextGcd, note, positional);
         }
+
+        // During a target swap the native action check can refuse every hit.
+        // If the game acquires a target as the key is pressed, a raw Hakaze
+        // here would restart a live combo. Leave targeting to the game.
+        if (job is SamuraiRotation && SamuraiRotation.PendingCombo(context) is { } link)
+            return new Suggestion(link, link, "waiting for the next combo hit");
 
         // "Nothing to suggest" has two very different causes and the log could not tell them
         // apart. One is a list with no opinion, which is a rotation problem. The other is the
@@ -900,6 +914,9 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
             && now - current.Since < settings.SuggestionHoldSeconds
             // A spare charge can still read ready after use or after the window closed.
             && current.Suggestion.Action.Id != job.MinuteBurstAction?.Id
+            // Enpi is still usable in melee, and a starter is still usable
+            // after a combo begins. Never hold either over a fresh decision.
+            && (job is not SamuraiRotation || !SamuraiRotation.IsComboOrEnpi(current.Suggestion.Action))
             // A new target or a moving pack can leave just one enemy in the beam.
             && (job is not SageRotation || current.Suggestion.Action.Id != SageRotation.ActionId(24318))
             && context.Ready(current.Suggestion.Action)
@@ -931,12 +948,15 @@ public sealed class RotationSession(IJobRotation job, RotationSettings settings)
         _suggestedSinceLastUse.Clear();
 
         if (_gcdIds.Contains(actionId))
+        {
             _weavesThisWindow = 0;
+            _samuraiCombo?.Sent(actionId);
+        }
         else if (_oGcdIds.Contains(actionId))
             _weavesThisWindow++;
 
         var opener = job.Opener;
-        if (opener is null || _openerAborted || _openerStep >= opener.Steps.Count)
+        if (opener is null || _level < opener.MinimumLevel || _openerAborted || _openerStep >= opener.Steps.Count)
             return;
 
         _missedOpenerWeaves.Remove(actionId);

@@ -140,8 +140,30 @@ They never use a shield as a backup.
 #### Sage controller layout
 
 On Sage, type `/otp arm`, then open `/otp` → **Setup** and enable **Sage 16-button controller layout**.
-Place the actions below on your cross hotbar yourself. The plugin leaves your bindings in place.
+Place these actions anywhere on your cross hotbar. Use the upgraded versions when learned.
 Turning this off restores the original six changing buttons and leaves the other spells manual.
+
+| Action to place | What it does |
+| --- | --- |
+| Dosis | Single-target damage rotation |
+| Dyskrasia | AoE damage rotation |
+| Druochole | Single-target direct heal, then Diagnosis if needed |
+| Ixochole | Group direct heal, then Prognosis if needed |
+| Diagnosis | Eukrasia → single-target shield |
+| Prognosis | Eukrasia → group shield |
+| Soteria | Assign Kardia if missing, then boost the current partner |
+| Physis | Group regen |
+| Pneuma | Zoe when available → damage and group healing |
+| Egeiro | Swiftcast when available → raise a fallen ally |
+| Icarus | Dash to an ally or enemy |
+| Sprint | Run faster |
+| Esuna | Cleanse a removable debuff |
+| Kerachole | Group mitigation with regen from level 78 |
+| Taurochole | Single-target heal and mitigation |
+| Holos | Group heal, shield and mitigation |
+
+<details>
+<summary>Optional controller positions</summary>
 
 | Button | R2 | L2 |
 | --- | --- | --- |
@@ -153,6 +175,8 @@ Turning this off restores the original six changing buttons and leaves the other
 | D-pad down | Taurochole | Physis / Physis II |
 | D-pad left | Holos | Esuna |
 | D-pad right | Pneuma | Egeiro |
+
+</details>
 
 Each press performs one action. Press the same button again for the next step.
 

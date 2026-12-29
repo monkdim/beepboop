@@ -83,7 +83,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Dictionary<uint, RotationMode> _buttonForms = [];
 
     private byte _buttonFormsLevel;
-    [ThreadStatic] private static bool _checkingSageActions;
+    [ThreadStatic] private static bool _checkingNativeActions;
     private double _now;
 
     /// <summary>
@@ -977,7 +977,7 @@ public sealed class Plugin : IDalamudPlugin
         if (!_config.Enabled || _job is null || _session is null || ClientState.IsPvP != _pvpArmed)
             return null;
 
-        if (!_buttonForms.TryGetValue(actionId, out var mode))
+        if (_checkingNativeActions || !_buttonForms.TryGetValue(actionId, out var mode))
             return null;
 
         // Native readiness checks must see Diagnosis as the heal, even when
@@ -985,7 +985,7 @@ public sealed class Plugin : IDalamudPlugin
         // a disabled slot immediately, before the next frame rebuilds the map.
         if (_job is SageRotation)
         {
-            if (_checkingSageActions || (!_config.SageControllerLayout && mode >= RotationMode.Extra5))
+            if (!_config.SageControllerLayout && mode >= RotationMode.Extra5)
                 return null;
 
             // Only the pressed button owns this cast. A Druochole fallback
@@ -1153,43 +1153,52 @@ public sealed class Plugin : IDalamudPlugin
         if (_job is null || _session is null)
             return null;
 
+        // On a target swap the press can arrive between the HUD snapshot
+        // and the next frame. Don't carry a distant enemy's Enpi to a new one.
+        if (_job is SamuraiRotation && mode == RotationMode.SingleTarget
+            && PartyTargetRedirect.PressedAction != 0 && _frameSnapshotAt == _frame
+            && _frameSnapshot is not null
+            && ((Targets.Target as IBattleChara)?.GameObjectId ?? CombatSnapshot.NoTarget) != _frameSnapshot.TargetId)
+        {
+            _frameSnapshotAt = -1;
+            _resolved.Clear();
+        }
+
         // Answered already this frame for this button.
         if (_resolved.TryGetValue(mode, out var cached) && cached.Frame == _frame)
             return cached.Suggestion;
 
-        // The world does not change between hook calls within a frame, and the snapshot does
-        // not depend on which button is being asked about, so both buttons share one.
-        if (_frameSnapshotAt != _frame)
-        {
-            _frameSnapshot = _state.Build(_job, _now);
-            _frameSnapshotAt = _frame;
-
-            if (_frameSnapshot is not null)
-                _actionState.BeginFrame(
-                    _frameSnapshot.Level,
-                    _frameSnapshot.TargetId,
-                    _job.GcdProbe.Id,
-                    Objects.LocalPlayer?.GameObjectId ?? CombatSnapshot.NoTarget);
-        }
-
-        if (_frameSnapshot is null)
-            return null;
-
-        // ST and AoE share a frame, but only AoE may query an automatic enemy recipient.
-        // Keep their readiness caches separate, and restore the scope after nested queries.
+        // Range, recast and readiness probes must see the native action, even
+        // when it is a hotbar host. In particular Hakaze must measure melee
+        // range even on a frame when the button last showed Enpi.
         var previousNearbyTargets = _actionState.UseNearbyTargets;
-        _actionState.UseNearbyTargets = mode == RotationMode.Aoe;
-        var wasCheckingSageActions = _checkingSageActions;
-        _checkingSageActions = _job is SageRotation;
+        var wasChecking = _checkingNativeActions;
+        _checkingNativeActions = _job is SageRotation or SamuraiRotation;
         Suggestion suggestion;
         try
         {
+            if (_frameSnapshotAt != _frame)
+            {
+                _frameSnapshot = _state.Build(_job, _now);
+                _frameSnapshotAt = _frame;
+                if (_frameSnapshot is not null)
+                    _actionState.BeginFrame(
+                        _frameSnapshot.Level,
+                        _frameSnapshot.TargetId,
+                        _job.GcdProbe.Id,
+                        Objects.LocalPlayer?.GameObjectId ?? CombatSnapshot.NoTarget);
+            }
+            if (_frameSnapshot is null)
+                return null;
+
+            // Only the AoE button may ask for an automatic enemy recipient.
+            _actionState.UseNearbyTargets = mode == RotationMode.Aoe;
             suggestion = _session.Resolve(mode, _frameSnapshot, _actionState);
         }
         finally
         {
             _actionState.UseNearbyTargets = previousNearbyTargets;
-            _checkingSageActions = wasCheckingSageActions;
+            _checkingNativeActions = wasChecking;
         }
 
         // Recorded now, while it is still true. The hook answers with this form, so it is
