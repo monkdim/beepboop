@@ -158,7 +158,10 @@ public sealed class PreviewWindow(
         ImGui.SameLine();
 
         ImGui.BeginGroup();
-        ImGui.TextUnformatted(suggestion.Action.Name);
+        if (suggestion.IsIdle)
+            ImGui.TextDisabled("Idle");
+        else
+            ImGui.TextUnformatted(suggestion.Action.Name);
 
         if (config.ShowReason && !string.IsNullOrEmpty(suggestion.Note))
             ImGui.TextDisabled(suggestion.Note);

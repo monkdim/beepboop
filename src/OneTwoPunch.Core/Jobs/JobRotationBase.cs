@@ -183,6 +183,13 @@ public abstract class JobRotationBase : IJobRotation
         return button;
     }
 
+    protected RotationPlan AddHealingButton(ActionRef host, string name, string purpose)
+    {
+        var button = AddExtraButton(host, name, purpose);
+        button.IdleWhenUnavailable = true;
+        return button.Plan;
+    }
+
     /// <summary>
     /// Called once after construction to populate the plans. Split out from the constructor
     /// so derived classes can finish initialising their static tables first.

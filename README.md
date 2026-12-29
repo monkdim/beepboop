@@ -91,12 +91,11 @@ newest build. The **Release** workflow can also be run by hand from the Actions 
 
 ## Setup
 
-Open `/otp` → **Setup**. It tells you the two actions to put on your hotbar for your
-current job. That is the entire setup.
+Open `/otp` → **Setup** to see the damage and optional extra buttons for your job.
 
 For Dragoon that is **True Thrust** and **Doom Spike**; for Machinist, **Split Shot** and
 **Spread Shot**. Their icons change as you play. Everything else on your hotbar is
-untouched — the plugin only ever answers for those two slots.
+untouched unless listed as an extra button in Setup.
 
 ### Summoner and healer rotation buttons
 
@@ -108,8 +107,36 @@ untouched — the plugin only ever answers for those two slots.
 | Astrologian | Malefic | Gravity |
 | Sage | Dosis | Dyskrasia |
 
-The healer buttons handle damage and offensive cooldowns. Healing, raises,
-Scholar's healing resources, and Lady of Crowns stay on their own buttons.
+Healer damage buttons handle damage and offensive cooldowns. Raises stay manual.
+Both Scholar damage buttons refill Aetherflow in combat and spend all available
+stacks on Energy Drain, including the last one. Sage uses Phlegma in range and
+can spend Addersting on Toxikon while moving or fighting a pack.
+
+| Healing hotbar slot | Astrologian | Sage | Scholar |
+| --- | --- | --- | --- |
+| Single-target burst | Benefic | Druochole | Physick |
+| Single-target ongoing healing | Aspected Benefic | Soteria | Aetherpact |
+| Group burst | Helios | Ixochole | Indomitability |
+| Group regen | Aspected Helios | Physis | Whispering Dawn |
+
+Select your ally for single-target healing. Each press performs at most one action.
+Sage and Scholar regen buttons show **Idle** in the preview when unavailable.
+They never use a shield as a backup.
+
+- **Sage** uses Druochole or Ixochole first, then Diagnosis or Prognosis. If
+  Eukrasia is prepared the fallback waits, leaving the shield for you. Soteria
+  boosts healing from your attacks on your selected Kardia partner. It never
+  moves Kardia. Physis upgrades to Physis II.
+- **Scholar** tries Lustrate before Physick. Group burst tries Fey Blessing,
+  then Indomitability. If both are unavailable, press once for Emergency Tactics
+  and again to convert Succor, Concitation or Accession into direct healing.
+  A confirmed conversion takes priority. If none of these is available the
+  button waits. The regular shield spells remain on their own slots.
+- Aetherpact starts Fey Union. Repeated presses and the other healing buttons
+  leave the tether running. Whispering Dawn works with the fairy or Seraph.
+  Excogitation, Recitation, Seraph, Deployment Tactics, Dissipation and
+  mitigation stay manual. Group healing can use a Recitation you prepared.
+
 Astrologian's rotation buttons draw and play the six targeted cards when the
 selected weave budget allows it. Balance prefers melee DPS, then tanks;
 Spear prefers ranged DPS, then healers. Defensive cards prefer tanks, and Ewer

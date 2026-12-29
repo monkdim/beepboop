@@ -12,6 +12,9 @@ public sealed class Suggestion(
 {
     public ActionRef Action { get; } = action;
 
+    /// <summary>The action is only a display icon. No spell should fire on this press.</summary>
+    public bool IsIdle { get; init; }
+
     /// <summary>
     /// The GCD that will come up next, even when <see cref="Action"/> is an off-global.
     /// Shown as a secondary icon so the player can see what is coming.
