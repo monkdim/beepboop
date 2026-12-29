@@ -1,6 +1,7 @@
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
+using OneTwoPunch.Core.Jobs.Healers;
 
 namespace OneTwoPunch.Plugin.Services;
 
@@ -14,12 +15,16 @@ public static class EnemyCounter
         IObjectTable objects,
         IGameObject? target,
         float radius,
-        bool includeHitboxRadius = true)
+        bool includeHitboxRadius,
+        IBattleNpc? pneumaTarget,
+        out bool pneumaHitsAnotherEnemy)
     {
+        pneumaHitsAnotherEnemy = false;
         if (target is null)
             return 0;
 
         var count = 0;
+        var aim = pneumaTarget is null ? default : pneumaTarget.Position - target.Position;
 
         foreach (var obj in objects)
         {
@@ -45,8 +50,13 @@ public static class EnemyCounter
             var dz = npc.Position.Z - target.Position.Z;
             var reach = radius + (includeHitboxRadius ? npc.HitboxRadius : 0);
 
-            if ((dx * dx) + (dy * dy) + (dz * dz) <= reach * reach)
-                count++;
+            if ((dx * dx) + (dy * dy) + (dz * dz) > reach * reach)
+                continue;
+
+            count++;
+            if (pneumaTarget is not null && !pneumaHitsAnotherEnemy
+                && npc.GameObjectId != pneumaTarget.GameObjectId && (npc.StatusFlags & StatusFlags.Hostile) != 0)
+                pneumaHitsAnotherEnemy = SageRotation.InPneumaLine(new(aim.X, aim.Z), new(dx, dz), npc.HitboxRadius);
         }
 
         return count;

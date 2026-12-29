@@ -107,7 +107,7 @@ untouched unless listed as an extra button in Setup.
 | Astrologian | Malefic | Gravity |
 | Sage | Dosis | Dyskrasia |
 
-Healer damage buttons handle damage and offensive cooldowns. Raises stay manual.
+Healer damage buttons handle damage and offensive cooldowns. You choose when to raise.
 Both Scholar damage buttons refill Aetherflow in combat and spend all available
 stacks on Energy Drain, including the last one. Sage uses Phlegma in range and
 can spend Addersting on Toxikon while moving or fighting a pack.
@@ -136,6 +136,50 @@ They never use a shield as a backup.
   leave the tether running. Whispering Dawn works with the fairy or Seraph.
   Excogitation, Recitation, Seraph, Deployment Tactics, Dissipation and
   mitigation stay manual. Group healing can use a Recitation you prepared.
+
+#### Sage controller layout
+
+On Sage, type `/otp arm`, then open `/otp` → **Setup** and enable **Sage 16-button controller layout**.
+Place the actions below on your cross hotbar yourself. The plugin leaves your bindings in place.
+Turning this off restores the original six changing buttons and leaves the other spells manual.
+
+| Button | R2 | L2 |
+| --- | --- | --- |
+| Cross | Dosis | Druochole |
+| Circle | Dyskrasia | Ixochole |
+| Square | Icarus | Diagnosis |
+| Triangle | Sprint | Prognosis |
+| D-pad up | Kerachole | Soteria |
+| D-pad down | Taurochole | Physis / Physis II |
+| D-pad left | Holos | Esuna |
+| D-pad right | Pneuma | Egeiro |
+
+Each press performs one action. Press the same button again for the next step.
+
+- **Druochole and Ixochole** use Addersgall first. If empty and the instant heal is off cooldown,
+  the button can use Rhizomata. Otherwise it falls back to Diagnosis or Prognosis. The fallback
+  waits while Eukrasia is active so a direct heal cannot spend a shield.
+- **Diagnosis and Prognosis** prepare Eukrasia, then cast the single or party shield.
+  If already prepared, one press casts the shield. Below level 30 these shield buttons wait.
+- **Soteria** assigns Kardia to a selected living ally when unassigned. After that it boosts
+  your current partner even while targeting the boss. To change partners, use Kardia manually.
+- **Pneuma** needs a live enemy. It uses Zoe first if available. **Egeiro** needs a selected
+  fallen ally with no pending raise. It uses Swiftcast first if available. Stand still to
+  hardcast Egeiro if Swiftcast is on cooldown.
+- Keep Haima, Panhaima, Philosophia, Krasis, Pepsis, Rescue, Surecast and Limit Break on a second bar.
+
+At level 100, select an enemy before pulling. With the opener enabled and Addersting available,
+the damage button prepares Eukrasia, then uses Toxikon II and the appropriate damage-over-time spell.
+Without stock, it can start with Dosis III. Both buttons aim to use two Phlegmas in the first burst
+with Psyche between them. Keep within six yalms and enable at least single weaving.
+The rotation estimates party buffs from seconds 5–25 of each two-minute cycle. It cannot see
+the party's actual timing. One spare Phlegma can be spent between bursts.
+
+Pneuma stays available for healing by default. **Allow Pneuma for Sage AoE damage** is a separate
+option in Setup. It requires a nearby enemy target and a second nearby enemy in the beam.
+The single-target damage button never spends Pneuma.
+
+#### Astrologian and Summoner
 
 Astrologian's rotation buttons draw and play the six targeted cards when the
 selected weave budget allows it. Balance prefers melee DPS, then tanks;

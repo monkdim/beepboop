@@ -69,6 +69,10 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool AoeFallsBackToSingleTarget;
 
+    public bool SageControllerLayout;
+
+    public bool SageAoePneuma;
+
     public bool SuggestSelfHeal = true;
 
     public float SelfHealBelowHp = 0.75f;
@@ -171,6 +175,8 @@ public sealed class Configuration : IPluginConfiguration
         WeaveStyle = WeaveStyle,
         UseOpener = UseOpener,
         AoeFallsBackToSingleTarget = AoeFallsBackToSingleTarget,
+        SageControllerLayout = SageControllerLayout,
+        SageAoePneuma = SageAoePneuma,
         SuggestSelfHeal = SuggestSelfHeal,
         SelfHealBelowHp = SelfHealBelowHp,
         SuggestPositionalRescue = SuggestPositionalRescue,

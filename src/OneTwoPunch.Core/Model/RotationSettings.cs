@@ -64,6 +64,12 @@ public sealed record RotationSettings
     /// </summary>
     public bool AoeFallsBackToSingleTarget { get; set; }
 
+    /// <summary>Combine Sage shields, Zoe and Pneuma, and Swiftcast and Egeiro on four additional buttons.</summary>
+    public bool SageControllerLayout { get; set; }
+
+    /// <summary>Allow Sage to spend Pneuma for area damage.</summary>
+    public bool SageAoePneuma { get; set; }
+
     /// <summary>Whether a hurt melee is told to heal itself.</summary>
     public bool SuggestSelfHeal { get; set; } = true;
 

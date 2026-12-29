@@ -41,6 +41,7 @@ public sealed unsafe class HotbarIconPainter : IDisposable
 
     private readonly Func<uint, RotationMode?> _classify;
     private readonly Func<RotationMode, Suggestion?> _resolve;
+    private readonly Func<uint, uint?> _nativeForm;
 
     /// <summary>Standard hotbars are 0 to 9 and cross hotbars 10 to 17.</summary>
     private const uint HotbarCount = 18;
@@ -91,11 +92,13 @@ public sealed unsafe class HotbarIconPainter : IDisposable
     public HotbarIconPainter(
         IPluginLog log,
         Func<uint, RotationMode?> classify,
-        Func<RotationMode, Suggestion?> resolve)
+        Func<RotationMode, Suggestion?> resolve,
+        Func<uint, uint?> nativeForm)
     {
         _log = log;
         _classify = classify;
         _resolve = resolve;
+        _nativeForm = nativeForm;
     }
 
     /// <summary>Slots looked at, ours or not - so "none were ours" reads differently
@@ -222,7 +225,10 @@ public sealed unsafe class HotbarIconPainter : IDisposable
             return;
 
         slot->ApparentSlotType = was.SlotType;
-        slot->ApparentActionId = was.ActionId;
+        // Eukrasia can toggle between painting a shield slot and disabling the layout.
+        slot->ApparentActionId = slot->CommandType == RaptureHotbarModule.HotbarSlotType.Action
+            ? _nativeForm(slot->CommandId) ?? was.ActionId
+            : was.ActionId;
         slot->LoadIconId();
         RefreshCost(slot);
     }
