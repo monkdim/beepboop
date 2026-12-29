@@ -6,6 +6,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using OneTwoPunch.Core.Jobs;
+using OneTwoPunch.Core.Jobs.Samurai;
 using OneTwoPunch.Core.Model;
 
 namespace OneTwoPunch.Plugin.Services;
@@ -45,6 +46,7 @@ public sealed unsafe class GameStateProvider(
 
     private double _rangeCheckedAt;
     private float _outOfRangeFor;
+    private ulong _rangeTarget;
 
     public void Tick(float deltaSeconds)
     {
@@ -167,10 +169,12 @@ public sealed unsafe class GameStateProvider(
         var playerAddress = player.Address;
         var targetAddress = battleTarget?.Address ?? nint.Zero;
 
-        s.TargetInRange = job is not null && playerAddress != nint.Zero
+        var rangeProbe = job is SamuraiRotation && s.Level >= SamuraiActions.Gyofu.Level
+            ? SamuraiActions.Gyofu.Id : job?.GcdProbe.Id ?? 0;
+        s.TargetInRange = rangeProbe != 0 && playerAddress != nint.Zero
             && targetAddress != nint.Zero
             && ActionManager.GetActionInRangeOrLoS(
-                job.GcdProbe.Id,
+                rangeProbe,
                 (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)playerAddress,
                 (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)targetAddress) == 0;
 
@@ -178,7 +182,12 @@ public sealed unsafe class GameStateProvider(
         // moment reach comes back, so a genuine walk away still counts from when it started.
         var sinceLastCheck = _rangeCheckedAt > 0d ? (float)(s.Now - _rangeCheckedAt) : 0f;
         _rangeCheckedAt = s.Now;
-        _outOfRangeFor = s.TargetInRange ? 0f : _outOfRangeFor + Math.Max(0f, sinceLastCheck);
+        // Losing a target or being in melee must not accumulate a ranged
+        // window to be spent on the next enemy during a target swap.
+        var resetReach = job is SamuraiRotation && (_rangeTarget != s.TargetId || !s.TargetIsHostile
+            || s.TargetIsDead || s.TargetDistance <= SamuraiRotation.MeleeReach);
+        _rangeTarget = s.TargetId;
+        _outOfRangeFor = s.TargetInRange || resetReach ? 0f : _outOfRangeFor + Math.Max(0f, sinceLastCheck);
         s.OutOfRangeFor = _outOfRangeFor;
 
         s.TargetHpFraction = battleTarget is { MaxHp: > 0 }

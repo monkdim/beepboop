@@ -39,10 +39,14 @@ public sealed class SamuraiRotation : JobRotationBase
 
     public override string DescribeGauge(CombatSnapshot s) =>
         $"pull={s.CombatDuration:0.0}s sen={s.Gauges.Samurai.SenCount} kenki={s.Gauges.Samurai.Kenki} " +
-        $"combo={s.LastComboAction}:{s.ComboTimeRemaining:0.0}s target={s.HasTarget}/{s.TargetIsHostile}";
+        $"combo={s.LastComboAction}:{s.ComboTimeRemaining:0.0}s target={s.HasTarget}/{s.TargetIsHostile} " +
+        $"edge={s.TargetDistance:0.00}y probe={s.TargetInRange} out={s.OutOfRangeFor:0.00}s";
 
-    public override string? DescribeReadiness(CombatSnapshot s, IActionState actions) =>
-        s.Level >= A.MeikyoShisui.Level ? Probe(actions, A.MeikyoShisui) : null;
+    public override string DescribeReadiness(CombatSnapshot s, IActionState actions) =>
+        Probe(actions, s.Level >= A.Gyofu.Level ? A.Gyofu : A.Hakaze)
+        + (s.Level >= A.Jinpu.Level ? " " + Probe(actions, A.Jinpu) : "")
+        + (s.Level >= A.Enpi.Level ? " " + Probe(actions, A.Enpi) : "")
+        + (s.Level >= A.MeikyoShisui.Level ? " " + Probe(actions, A.MeikyoShisui) : "");
 
     /// <summary>
     /// The Balance's "Standard Opener" for Samurai level 100, Dawntrail patch 7.05. Meikyo
@@ -149,28 +153,19 @@ public sealed class SamuraiRotation : JobRotationBase
                        && !c.Downtime)
             .Because("refresh Higanbana");
 
-        // Combo finishers.
-        p.Gcd(A.Gekko)
-            .When(c => c.Buff(A.MeikyoShisuiBuff) ? ChooseBranch(c) == Branch.Moon : c.ComboIs(A.Jinpu))
-            .Needs(PositionalHint.Rear);
-
-        p.Gcd(A.Kasha)
-            .When(c => c.Buff(A.MeikyoShisuiBuff) ? ChooseBranch(c) == Branch.Flower : c.ComboIs(A.Shifu))
-            .Needs(PositionalHint.Flank);
-
-        p.Gcd(A.Yukikaze)
-            .When(c => (OnTheStarter(c) || c.Buff(A.MeikyoShisuiBuff)) && ChooseBranch(c) == Branch.Ice);
-
-        // Second step of the combo. Which branch depends on which buff is dropping and
-        // which Sen is still missing - this is the decision the job is actually about.
-        p.Gcd(A.Jinpu).When(c => OnTheStarter(c) && ChooseBranch(c) == Branch.Moon);
-        p.Gcd(A.Shifu).When(c => OnTheStarter(c) && ChooseBranch(c) == Branch.Flower);
-
-        p.Gcd(c => Starter(c)).When(c => c.InRange);
-
         p.Gcd(A.Enpi)
-            .When(c => !c.InRange)
+            .When(c => !InMelee(c) && !c.Snapshot.TargetIsDead && !c.Snapshot.InDowntime)
             .Because("out of range");
+
+        p.Gcd(A.Gekko).When(c => PendingCombo(c) == A.Gekko).Needs(PositionalHint.Rear);
+        p.Gcd(A.Kasha).When(c => PendingCombo(c) == A.Kasha).Needs(PositionalHint.Flank);
+        p.Gcd(PendingCombo);
+
+        // A refusal of one branch doesn't mean the combo has ended.
+        p.Gcd(A.Jinpu).When(c => OnTheStarter(c) && !c.Buff(A.MeikyoShisuiBuff));
+        p.Gcd(A.Shifu).When(c => OnTheStarter(c) && !c.Buff(A.MeikyoShisuiBuff));
+        p.Gcd(A.Yukikaze).When(c => OnTheStarter(c) && !c.Sam.HasSetsu && !c.Buff(A.MeikyoShisuiBuff));
+        p.Gcd(Starter).When(c => InMelee(c) && PendingCombo(c) is null);
 
         // Readiness can find an AoE fallback recipient. Only the AoE press hook uses
         // that recipient; keep ST damage dependent on the player's selected enemy.
@@ -322,7 +317,7 @@ public sealed class SamuraiRotation : JobRotationBase
     private static bool UseSpareMeikyo(RotationContext c)
     {
         var phase = c.CombatDuration % 120f;
-        if (!c.InCombat || c.Downtime || !c.InRange || !c.Has(A.TendoSetsugekka)
+        if (!c.InCombat || c.Downtime || !InMelee(c) || !c.Has(A.TendoSetsugekka)
             || c.GcdTotal <= 0 || MathF.Round(60f / c.GcdTotal) != 28
             || c.CombatDuration < 360f || phase is < 18f or >= 32f
             || c.LastMinuteBurstAt is not { } used || used < c.CombatDuration - phase || used % 120f >= 10f
@@ -354,7 +349,42 @@ public sealed class SamuraiRotation : JobRotationBase
             && (c.LastMinuteBurstAt is null || c.LastMinuteBurstAt < start)
             && c.Charges(A.MeikyoShisui) > 0
             && !c.Buff(A.MeikyoShisuiBuff) && !c.Buff(A.Tendo)
-            && (c.Mode == RotationMode.Aoe ? c.Snapshot.EnemiesInAoeRange > 0 : !c.Downtime && c.InRange);
+            && (c.Mode == RotationMode.Aoe ? c.Snapshot.EnemiesInAoeRange > 0 : !c.Downtime && InMelee(c));
+    }
+
+    // The native check combines range and line of sight. A negative result
+    // alone cannot justify Enpi when the target's hitbox is already in reach.
+    public const float MeleeReach = 3f;
+    private static bool InMelee(RotationContext c) => c.InRange || c.Snapshot.TargetDistance <= MeleeReach;
+
+    internal static bool IsComboOrEnpi(ActionRef action) =>
+        action == A.Enpi || action == A.Hakaze || action == A.Gyofu
+        || action == A.Jinpu || action == A.Shifu || action == A.Yukikaze
+        || action == A.Gekko || action == A.Kasha;
+
+    internal static ActionRef? PendingCombo(RotationContext c)
+    {
+        if (c.Mode != RotationMode.SingleTarget && c.Has(A.Fuga))
+            return null;
+        if (c.Has(A.MeikyoShisui) && c.Buff(A.MeikyoShisuiBuff))
+            return ChooseBranch(c) switch
+            {
+                Branch.Moon => A.Gekko,
+                Branch.Flower => A.Kasha,
+                _ => A.Yukikaze,
+            };
+        if (c.ComboIs(A.Jinpu) && c.Has(A.Gekko))
+            return A.Gekko;
+        if (c.ComboIs(A.Shifu) && c.Has(A.Kasha))
+            return A.Kasha;
+        if (!OnTheStarter(c) || !c.Has(A.Jinpu))
+            return null;
+        return ChooseBranch(c) switch
+        {
+            Branch.Ice => A.Yukikaze,
+            Branch.Flower => A.Shifu,
+            _ => A.Jinpu,
+        };
     }
 
     /// <summary>

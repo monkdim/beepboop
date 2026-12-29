@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.108.0
+
+- Samurai checks the distance to the enemy's hitbox before switching to Enpi. Moving back into melee immediately drops the ranged suggestion.
+- A target swap or a brief gap in the combo display can no longer send an active single-target combo straight back to Hakaze or Gyofu. The last weaponskill sent to the game can bridge one missing step. Live combo information takes priority.
+- Level sync stops a higher-level opener from holding back learned attacks. Samurai recordings now include hitbox distance and the game's range check.
+- Sage Setup lists all 16 actions by name and purpose. Suggested controller positions are still available in a separate dropdown.
+
 ## 1.0.107.0
 
 - Sage has an optional **16-button controller layout** under `/otp` → Setup. The guide keeps Icarus and Sprint on the main bar. The original layout is still the default.

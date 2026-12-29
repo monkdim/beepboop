@@ -285,13 +285,17 @@ public sealed class RotationContext
 
     // ---- Combo -----------------------------------------------------------
 
+    /// <summary>Short-lived evidence from a sent weaponskill when the native combo is blank.</summary>
+    internal (uint Action, float Remaining) RecentCombo { get; init; }
+
     /// <summary>True if the given action is the live combo step.</summary>
     public bool ComboIs(ActionRef action) =>
-        _snapshot.ComboTimeRemaining > 0f && _snapshot.LastComboAction == action.Id;
+        RecentCombo.Action != 0 ? RecentCombo.Action == action.Id
+            : _snapshot.ComboTimeRemaining > 0f && _snapshot.LastComboAction == action.Id;
 
-    public bool ComboBroken => _snapshot.ComboTimeRemaining <= 0f;
+    public bool ComboBroken => ComboTimeLeft <= 0f;
 
-    public float ComboTimeLeft => _snapshot.ComboTimeRemaining;
+    public float ComboTimeLeft => RecentCombo.Action != 0 ? RecentCombo.Remaining : _snapshot.ComboTimeRemaining;
 
     // ---- Statuses --------------------------------------------------------
 
